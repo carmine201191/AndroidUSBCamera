@@ -164,14 +164,13 @@ class DemoMultiCameraFragment : MultiCameraFragment(), ICameraStateCallBack {
 
     inner class CameraAdapter :
         BaseQuickAdapter<MultiCameraClient.ICamera, BaseViewHolder>(R.layout.layout_item_camera) {
-        override fun convert(helper: BaseViewHolder, camera: MultiCameraClient.ICamera?) {}
+        override fun convert(helper: BaseViewHolder, camera: MultiCameraClient.ICamera) {}
 
         override fun convertPayloads(
             helper: BaseViewHolder,
-            camera: MultiCameraClient.ICamera?,
+            camera: MultiCameraClient.ICamera,
             payloads: MutableList<Any>
         ) {
-            camera ?: return
             if (payloads.isEmpty()) {
                 return
             }
