@@ -25,6 +25,7 @@ import android.provider.MediaStore
 import android.view.Surface
 import com.jiangdg.ausbc.callback.ICaptureCallBack
 import com.jiangdg.ausbc.callback.IPreviewDataCallBack
+import com.jiangdg.ausbc.render.env.DigitalZoomState
 import com.jiangdg.ausbc.render.env.RotateType
 import com.jiangdg.ausbc.render.effect.AbstractEffect
 import com.jiangdg.ausbc.render.internal.*
@@ -153,6 +154,11 @@ class RenderManager(
             MSG_GL_ROUTE_ANGLE -> {
                 (msg.obj as? RotateType)?.apply {
                     mCameraRender?.setRotateAngle(this)
+                }
+            }
+            MSG_GL_ZOOM -> {
+                (msg.obj as? DigitalZoomState)?.apply {
+                    mCameraRender?.setZoom(this)
                 }
             }
             MSG_GL_DRAW -> {
@@ -336,6 +342,20 @@ class RenderManager(
      */
     fun setRotateType(type: RotateType?) {
         mRenderHandler?.obtainMessage(MSG_GL_ROUTE_ANGLE, type)?.sendToTarget()
+    }
+
+    /**
+     * Set digital zoom
+     *
+     * The zoom is applied at the first render stage, so it is visible in the
+     * preview, in saved photos and in recorded videos (GL path).
+     *
+     * @param state zoom factor and offsets, see [DigitalZoomState]
+     */
+    fun setDigitalZoom(state: DigitalZoomState) {
+        // only the latest zoom state matters, drop the ones still queued
+        mRenderHandler?.removeMessages(MSG_GL_ZOOM)
+        mRenderHandler?.obtainMessage(MSG_GL_ZOOM, state)?.sendToTarget()
     }
 
     /**
@@ -524,6 +544,7 @@ class RenderManager(
         private const val MSG_GL_REMOVE_EFFECT = 0x07
         private const val MSG_GL_SAVE_IMAGE = 0x08
         private const val MSG_GL_ROUTE_ANGLE = 0x09
+        private const val MSG_GL_ZOOM = 0x0A
 
         // codec
         private const val MSG_GL_RENDER_CODEC_INIT = 0x11

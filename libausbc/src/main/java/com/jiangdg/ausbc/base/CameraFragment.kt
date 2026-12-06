@@ -28,6 +28,7 @@ import com.jiangdg.ausbc.camera.bean.CameraRequest
 import com.jiangdg.ausbc.callback.*
 import com.jiangdg.ausbc.camera.CameraUVC
 import com.jiangdg.ausbc.render.effect.AbstractEffect
+import com.jiangdg.ausbc.render.env.DigitalZoomState
 import com.jiangdg.ausbc.render.env.RotateType
 import com.jiangdg.ausbc.utils.Logger
 import com.jiangdg.ausbc.utils.SettableFuture
@@ -757,6 +758,43 @@ abstract class CameraFragment : BaseFragment(), ICameraStateCallBack {
             }
             camera.resetZoom()
         }
+    }
+
+    /**
+     * Set digital zoom (software zoom, works with any camera)
+     *
+     * Different from [setZoom], which uses the UVC hardware zoom control and
+     * only works if the camera module supports it.
+     *
+     * @param state zoom factor and offsets, see [DigitalZoomState]
+     */
+    protected fun setDigitalZoom(state: DigitalZoomState) {
+        getCurrentCamera()?.setDigitalZoom(state)
+    }
+
+    /**
+     * Set digital zoom around the center of the picture
+     *
+     * @param scale zoom factor, 1.0 means no zoom
+     */
+    protected fun setDigitalZoom(scale: Float) {
+        getCurrentCamera()?.setDigitalZoom(scale)
+    }
+
+    /**
+     * Get current digital zoom state
+     *
+     * @return null if there is no camera
+     */
+    protected fun getDigitalZoomState(): DigitalZoomState? {
+        return getCurrentCamera()?.getDigitalZoomState()
+    }
+
+    /**
+     * Reset digital zoom to 1x
+     */
+    protected fun resetDigitalZoom() {
+        getCurrentCamera()?.resetDigitalZoom()
     }
 
     /**

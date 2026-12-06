@@ -19,6 +19,7 @@ import com.jiangdg.ausbc.encode.bean.RawData
 import com.jiangdg.ausbc.encode.muxer.Mp4Muxer
 import com.jiangdg.ausbc.render.RenderManager
 import com.jiangdg.ausbc.render.effect.AbstractEffect
+import com.jiangdg.ausbc.render.env.DigitalZoomState
 import com.jiangdg.ausbc.render.env.RotateType
 import com.jiangdg.ausbc.utils.CameraUtils
 import com.jiangdg.ausbc.utils.CameraUtils.isFilterDevice
@@ -262,6 +263,8 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         private var mAudioProcess: AbstractProcessor? = null
         private var mVideoProcess: AbstractProcessor? = null
         private var mRenderManager: RenderManager?  = null
+        @Volatile
+        private var mDigitalZoom: DigitalZoomState = DigitalZoomState()
         private var mCameraView: Any? = null
         private var mCameraStateCallback: ICameraStateCallBack? = null
         private var mSizeChangedFuture: SettableFuture<Pair<Int, Int>>? = null
@@ -346,6 +349,8 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                             }
                         })
                         mRenderManager?.setRotateType(mCameraRequest!!.defaultRotateType)
+                        // keep the current digital zoom after the preview restarts
+                        mRenderManager?.setDigitalZoom(mDigitalZoom)
                         if (mCacheEffectList.isNotEmpty()) {
                             mCacheEffectList.forEach { effect ->
                                 mRenderManager?.addRenderEffect(effect)
@@ -561,6 +566,47 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          */
         fun setRotateType(type: RotateType?) {
             mRenderManager?.setRotateType(type)
+        }
+
+        /**
+         * Set digital zoom (software zoom, works with any camera)
+         *
+         * Unlike [com.jiangdg.ausbc.camera.CameraUVC.setZoom], which drives the UVC
+         * hardware zoom control (usually not available on cheap modules), this crops
+         * and scales the picture in the OpenGL render. It is visible in the preview,
+         * in photos saved through the GL path and in videos recorded through the GL
+         * encoder. It has no effect on raw NV21 data
+         * ([CameraRequest.isRawPreviewData] / [CameraRequest.isCaptureRawImage]).
+         *
+         * The state is kept when the preview restarts (e.g. resolution change).
+         *
+         * @param state zoom factor and offsets, see [DigitalZoomState]
+         */
+        fun setDigitalZoom(state: DigitalZoomState) {
+            val valid = state.clamped()
+            mDigitalZoom = valid
+            mRenderManager?.setDigitalZoom(valid)
+        }
+
+        /**
+         * Set digital zoom around the center of the picture
+         *
+         * @param scale zoom factor, 1.0 means no zoom
+         */
+        fun setDigitalZoom(scale: Float) {
+            setDigitalZoom(DigitalZoomState(scale))
+        }
+
+        /**
+         * Get the current digital zoom state
+         */
+        fun getDigitalZoomState(): DigitalZoomState = mDigitalZoom
+
+        /**
+         * Reset digital zoom to 1x
+         */
+        fun resetDigitalZoom() {
+            setDigitalZoom(DigitalZoomState())
         }
 
         /**

@@ -54,6 +54,7 @@ import com.jiangdg.ausbc.render.effect.EffectBlackWhite
 import com.jiangdg.ausbc.render.effect.EffectSoul
 import com.jiangdg.ausbc.render.effect.EffectZoom
 import com.jiangdg.ausbc.render.effect.bean.CameraEffect
+import com.jiangdg.ausbc.render.env.DigitalZoomState
 import com.jiangdg.ausbc.utils.*
 import com.jiangdg.ausbc.utils.bus.BusKey
 import com.jiangdg.ausbc.utils.bus.EventBus
@@ -146,6 +147,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     private var mCameraMode = CaptureMediaView.CaptureMode.MODE_CAPTURE_PIC
+    private var mZoomTouchListener: DigitalZoomTouchListener? = null
 
     private lateinit var mViewBinding: FragmentDemoBinding
 
@@ -161,6 +163,35 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         mViewBinding.captureBtn.setOnViewClickListener(this)
         mViewBinding.albumPreviewIv.setTheme(PreviewImageView.Theme.DARK)
         switchLayoutClick()
+        initDigitalZoom()
+    }
+
+    /**
+     * Digital zoom: pinch / drag / double tap on the preview, tap the indicator to go back to 1x
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun initDigitalZoom() {
+        val listener = DigitalZoomTouchListener(requireContext()) { state ->
+            setDigitalZoom(state)
+            updateZoomIndicator(state)
+        }
+        mZoomTouchListener = listener
+        // the preview view is the only child of the container, see CameraFragment.initView()
+        mViewBinding.cameraViewContainer.getChildAt(0)?.setOnTouchListener(listener)
+        mViewBinding.zoomIndicatorTv.setOnClickListener {
+            listener.reset()
+        }
+    }
+
+    private fun updateZoomIndicator(state: DigitalZoomState) {
+        mViewBinding.zoomIndicatorTv.apply {
+            if (state.isZoomed) {
+                text = String.format(Locale.US, "x%.1f", state.scale)
+                visibility = View.VISIBLE
+            } else {
+                visibility = View.GONE
+            }
+        }
     }
 
     override fun initData() {
@@ -254,12 +285,23 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private fun handleCameraClosed() {
         mViewBinding.uvcLogoIv.visibility = View.VISIBLE
         mViewBinding.frameRateTv.visibility = View.GONE
+        // reset gestures and indicator, they are synced again with the camera when it opens
+        DigitalZoomState().also {
+            mZoomTouchListener?.restore(it)
+            updateZoomIndicator(it)
+        }
         ToastUtils.show("camera closed success")
     }
 
     private fun handleCameraOpened() {
         mViewBinding.uvcLogoIv.visibility = View.GONE
         mViewBinding.frameRateTv.visibility = View.VISIBLE
+        // align gestures and indicator with the zoom kept by the camera
+        // (it survives a preview restart, e.g. after changing the resolution)
+        (getDigitalZoomState() ?: DigitalZoomState()).also {
+            mZoomTouchListener?.restore(it)
+            updateZoomIndicator(it)
+        }
         mViewBinding.brightnessSb.max = (getCurrentCamera() as? CameraUVC)?.getBrightnessMax() ?: 100
         mViewBinding.brightnessSb.progress = (getCurrentCamera() as? CameraUVC)?.getBrightness() ?: 0
         Logger.i(TAG, "max = ${mViewBinding.brightnessSb.max}, progress = ${mViewBinding.brightnessSb.progress}")

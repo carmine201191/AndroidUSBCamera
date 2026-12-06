@@ -243,6 +243,24 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@+id/cameraViewContainer" />
 
+    <!-- digital zoom indicator: visible only when zoomed, tap to go back to 1x -->
+    <TextView
+        android:id="@+id/zoomIndicatorTv"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="#80000000"
+        android:paddingStart="10dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp"
+        android:textColor="@color/white"
+        android:textSize="16sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/cameraViewContainer" />
+
     <SeekBar
         android:id="@+id/brightnessSb"
         android:layout_width="0dp"

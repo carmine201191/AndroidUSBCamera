@@ -20,6 +20,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.opengl.Matrix
 import com.jiangdg.ausbc.R
+import com.jiangdg.ausbc.render.env.DigitalZoomState
 import com.jiangdg.ausbc.render.env.RotateType
 import kotlin.math.cos
 import kotlin.math.sin
@@ -34,6 +35,11 @@ class CameraRender(context: Context) : AbstractFboRender(context) {
     private var mMVPMatrixHandle: Int = -1
     private var mStMatrix = FloatArray(16)
     private var mMVPMatrix = FloatArray(16)
+    // rotate / flip part of the MVP matrix
+    private val mRotateMatrix = FloatArray(16)
+    // digital zoom part of the MVP matrix, applied after rotate / flip (screen space)
+    private val mZoomMatrix = FloatArray(16)
+    private var mZoomState = DigitalZoomState()
     private var mOESTextureId: Int = -1
 
     override fun init() {
@@ -73,35 +79,62 @@ class CameraRender(context: Context) : AbstractFboRender(context) {
         this.mStMatrix = matrix
     }
 
+    /**
+     * Set digital zoom, must be called on the GL render thread.
+     *
+     * The zoom is applied after rotation / flip, so the offsets are always
+     * expressed in screen space. Values outside the valid range are clamped
+     * so that the picture always covers the whole frame.
+     *
+     * @param state zoom factor and offsets, see [DigitalZoomState]
+     */
+    fun setZoom(state: DigitalZoomState) {
+        mZoomState = state.clamped()
+        updateMVPMatrix()
+    }
+
     private fun setMVPMatrix(angle: Int): FloatArray {
-        Matrix.setIdentityM(mMVPMatrix, 0)
+        Matrix.setIdentityM(mRotateMatrix, 0)
         when (angle) {
             -90 -> {
                 // 上下翻转 (绕x轴180度)
                 val radius = (180 * Math.PI / 180.0).toFloat()
-                mMVPMatrix[5] *= cos(radius.toDouble()).toFloat()
-                mMVPMatrix[6] += (-sin(radius.toDouble())).toFloat()
-                mMVPMatrix[9] += sin(radius.toDouble()).toFloat()
-                mMVPMatrix[10] *= cos(radius.toDouble()).toFloat()
+                mRotateMatrix[5] *= cos(radius.toDouble()).toFloat()
+                mRotateMatrix[6] += (-sin(radius.toDouble())).toFloat()
+                mRotateMatrix[9] += sin(radius.toDouble()).toFloat()
+                mRotateMatrix[10] *= cos(radius.toDouble()).toFloat()
             }
             -180 -> {
                 // 左右翻转 (绕y轴180度)
                 val radius = (180 * Math.PI / 180.0).toFloat()
-                mMVPMatrix[0] *= cos(radius.toDouble()).toFloat()
-                mMVPMatrix[2] += sin(radius.toDouble()).toFloat()
-                mMVPMatrix[8] += (-sin(radius.toDouble())).toFloat()
-                mMVPMatrix[10] *= cos(radius.toDouble()).toFloat()
+                mRotateMatrix[0] *= cos(radius.toDouble()).toFloat()
+                mRotateMatrix[2] += sin(radius.toDouble()).toFloat()
+                mRotateMatrix[8] += (-sin(radius.toDouble())).toFloat()
+                mRotateMatrix[10] *= cos(radius.toDouble()).toFloat()
             }
             else -> {
                 // 旋转画面（绕z轴）
                 val radius = (angle * Math.PI / 180.0).toFloat()
-                mMVPMatrix[0] *= cos(radius.toDouble()).toFloat()
-                mMVPMatrix[1] += (-sin(radius.toDouble())).toFloat()
-                mMVPMatrix[4] += sin(radius.toDouble()).toFloat()
-                mMVPMatrix[5] *= cos(radius.toDouble()).toFloat()
+                mRotateMatrix[0] *= cos(radius.toDouble()).toFloat()
+                mRotateMatrix[1] += (-sin(radius.toDouble())).toFloat()
+                mRotateMatrix[4] += sin(radius.toDouble()).toFloat()
+                mRotateMatrix[5] *= cos(radius.toDouble()).toFloat()
             }
         }
+        updateMVPMatrix()
         return mMVPMatrix
+    }
+
+    /**
+     * MVP = Zoom * Rotate, so the zoom works in screen space whatever the rotation is.
+     */
+    private fun updateMVPMatrix() {
+        Matrix.setIdentityM(mZoomMatrix, 0)
+        mZoomMatrix[0] = mZoomState.scale
+        mZoomMatrix[5] = mZoomState.scale
+        mZoomMatrix[12] = mZoomState.translateX
+        mZoomMatrix[13] = mZoomState.translateY
+        Matrix.multiplyMM(mMVPMatrix, 0, mZoomMatrix, 0, mRotateMatrix, 0)
     }
 
     fun getCameraTextureId() = mOESTextureId
