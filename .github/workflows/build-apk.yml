@@ -13,16 +13,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # sdkmanager (command line tools) needs Java 17, the old Gradle / AGP of this
+      # project need Java 11: use 17 only to install the SDK parts, then switch.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'
 
       - name: Install Android SDK / NDK parts
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-29" "build-tools;30.0.2" "build-tools;27.0.3" "ndk;21.4.7075529"
           echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/21.4.7075529" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
 
       - name: Build
         run: |
