@@ -74,7 +74,7 @@ class Mp4Muxer(
         SimpleDateFormat("yyyyMMddHHmmssSSS", Locale.getDefault())
     }
     private val mCameraDir by lazy {
-        "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera"
+        "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera".also { try { java.io.File(it).mkdirs() } catch (e: Exception) { } }
     }
 
     init {
@@ -87,6 +87,7 @@ class Mp4Muxer(
             }
             mOriginalPath = path
             path = "${path}.mp4"
+            File(path!!).parentFile?.mkdirs()
             mMediaMuxer = MediaMuxer(path!!, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         } catch (e: Exception) {
             mCaptureCallBack?.onError(e.localizedMessage)
@@ -206,6 +207,7 @@ class Mp4Muxer(
             insertDCIM(mContext, path)
 
             path = "${mOriginalPath}_${++mFileSubIndex}.mp4"
+            File(path!!).parentFile?.mkdirs()
             mMediaMuxer = MediaMuxer(path!!, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             addTracker(mVideoFormat, true)
             addTracker(mAudioFormat, false)

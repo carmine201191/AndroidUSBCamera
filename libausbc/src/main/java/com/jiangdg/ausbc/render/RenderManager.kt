@@ -94,7 +94,7 @@ class RenderManager(
         SimpleDateFormat("yyyyMMddHHmmssSSS", Locale.getDefault())
     }
     private val mCameraDir by lazy {
-        "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera"
+        "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera".also { try { java.io.File(it).mkdirs() } catch (e: Exception) { } }
     }
 
     init {
@@ -459,6 +459,7 @@ class RenderManager(
         // 故需要将图片上下颠倒为正
         var fos: FileOutputStream? = null
         try {
+            File(path).parentFile?.mkdirs()
             fos = FileOutputStream(path)
             GLBitmapUtils.transFrameBufferToBitmap(mFBOBufferId, width, height).apply {
                 compress(Bitmap.CompressFormat.JPEG, 100, fos)

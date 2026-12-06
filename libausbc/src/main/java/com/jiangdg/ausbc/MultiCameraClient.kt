@@ -291,7 +291,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
             SimpleDateFormat("yyyyMMddHHmmssSSS", Locale.getDefault())
         }
         protected val mCameraDir by lazy {
-            "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera"
+            "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera".also { try { java.io.File(it).mkdirs() } catch (e: Exception) { } }
         }
 
         override fun handleMessage(msg: Message): Boolean {

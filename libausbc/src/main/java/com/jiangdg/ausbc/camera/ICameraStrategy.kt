@@ -69,7 +69,7 @@ abstract class ICameraStrategy(context: Context) : Handler.Callback {
         SimpleDateFormat("yyyyMMddHHmmssSSS", Locale.getDefault())
     }
     protected val mCameraDir by lazy {
-        "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera"
+        "${Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM)}/Camera".also { try { java.io.File(it).mkdirs() } catch (e: Exception) { } }
     }
 
     private val mDeviceOrientation = object : OrientationEventListener(context) {
