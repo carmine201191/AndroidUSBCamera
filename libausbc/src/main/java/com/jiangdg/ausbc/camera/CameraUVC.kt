@@ -298,6 +298,42 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
     }
 
     /**
+     * Human readable description of the camera, useful to see what a UVC module
+     * really declares: VID:PID, name, current mode and, for every format, the
+     * supported sizes and frame intervals as reported by the device.
+     */
+    fun getCameraInfo(): String {
+        val sb = StringBuilder()
+        sb.append(String.format("VID:PID = %04X:%04X\n", device.vendorId, device.productId))
+        sb.append("Device = ${device.deviceName}\n")
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP) {
+            sb.append("Product = ${device.productName}\n")
+            sb.append("Manufacturer = ${device.manufacturerName}\n")
+        }
+        mCameraRequest?.let {
+            sb.append("Requested format = ${it.previewFormat}\n")
+            sb.append("Preview size = ${it.previewWidth}x${it.previewHeight}\n")
+        }
+        val raw = try {
+            mUvcCamera?.supportedSize
+        } catch (e: Exception) {
+            null
+        }
+        sb.append("\nSupported formats (type 6 = MJPEG, type 4 = YUYV):\n")
+        if (raw.isNullOrEmpty()) {
+            sb.append("not available (camera closed?)")
+        } else {
+            val pretty = try {
+                org.json.JSONObject(raw).toString(2)
+            } catch (e: Exception) {
+                raw
+            }
+            sb.append(pretty)
+        }
+        return sb.toString()
+    }
+
+    /**
      * Is mic supported
      *
      * @return true camera support mic

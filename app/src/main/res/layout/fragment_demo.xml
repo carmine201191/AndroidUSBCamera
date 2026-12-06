@@ -261,6 +261,24 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/toolbarBg" />
 
+    <!-- camera info: VID:PID and formats / sizes / fps declared by the camera -->
+    <TextView
+        android:id="@+id/cameraInfoTv"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="12dp"
+        android:background="#80000000"
+        android:paddingStart="10dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp"
+        android:text="INFO"
+        android:textColor="@color/white"
+        android:textSize="16sp"
+        app:layout_constraintStart_toEndOf="@+id/scaleModeTv"
+        app:layout_constraintTop_toBottomOf="@+id/toolbarBg" />
+
     <!-- digital zoom indicator: visible only when zoomed, tap to go back to 1x -->
     <TextView
         android:id="@+id/zoomIndicatorTv"

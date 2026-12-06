@@ -167,6 +167,32 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         switchLayoutClick()
         initDigitalZoom()
         initScaleMode()
+        mViewBinding.cameraInfoTv.setOnClickListener {
+            showCameraInfo()
+        }
+    }
+
+    /**
+     * Shows what the connected UVC camera declares (VID:PID, formats, sizes, fps)
+     * with a button to copy the text.
+     */
+    private fun showCameraInfo() {
+        val info = (getCurrentCamera() as? CameraUVC)?.getCameraInfo()
+        if (info.isNullOrEmpty()) {
+            ToastUtils.show("Open the camera first")
+            return
+        }
+        MaterialDialog(requireContext()).show {
+            title(text = "Camera info")
+            message(text = info)
+            positiveButton(text = "Copy") {
+                val cm = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("camera info", info))
+                ToastUtils.show("Copied")
+            }
+            negativeButton(text = "Close")
+        }
     }
 
     /**
