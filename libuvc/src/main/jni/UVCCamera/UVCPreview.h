@@ -70,6 +70,9 @@ private:
 	ObjectArray<uvc_frame_t *> previewFrames;
 	int previewFormat;
 	size_t previewBytes;
+	// fast MJPEG preview: decode at a reduced size straight to RGBX (no YUYV step, no capture frames)
+	int mScaleDenom;
+	bool mFastMjpeg;
 //
 	volatile bool mIsCapturing;
 	volatile bool mHasCapturing;
@@ -102,6 +105,7 @@ private:
 	int prepare_preview(uvc_stream_ctrl_t *ctrl);
 	void do_preview(uvc_stream_ctrl_t *ctrl);
 	uvc_frame_t *draw_preview_one(uvc_frame_t *frame, ANativeWindow **window, convFunc_t func, int pixelBytes);
+	void draw_rgbx_one(uvc_frame_t *frame, int *winW, int *winH);
 //
 	void addCaptureFrame(uvc_frame_t *frame);
 	uvc_frame_t *waitCaptureFrame();

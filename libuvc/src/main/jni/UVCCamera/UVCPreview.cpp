@@ -43,6 +43,9 @@
 
 #define	LOCAL_DEBUG 0
 #define MAX_FRAME 4
+// MJPEG preview is decoded at a reduced size (1/2, 1/4, 1/8) when it would be bigger than this
+// (about 3.5 megapixel is more than enough for a phone screen)
+#define PREVIEW_MAX_PIXELS 3500000L
 #define PREVIEW_PIXEL_BYTES 4	// RGBA/RGBX
 #define FRAME_POOL_SZ MAX_FRAME + 2
 
@@ -65,6 +68,8 @@ UVCPreview::UVCPreview(uvc_device_handle_t *devh)
 	frameMode(0),
 	previewBytes(DEFAULT_PREVIEW_WIDTH * DEFAULT_PREVIEW_HEIGHT * PREVIEW_PIXEL_BYTES),
 	previewFormat(WINDOW_FORMAT_RGBA_8888),
+	mScaleDenom(1),
+	mFastMjpeg(false),
 	mIsRunning(false),
 	mIsCapturing(false),
 	captureQueu(NULL),
@@ -507,15 +512,28 @@ int UVCPreview::prepare_preview(uvc_stream_ctrl_t *ctrl) {
 			frameWidth = frame_desc->wWidth;
 			frameHeight = frame_desc->wHeight;
 			LOGI("frameSize=(%d,%d)@%s", frameWidth, frameHeight, (!requestMode ? "YUYV" : "MJPEG"));
+			// fast path only when nobody asks for the full size frames (Java frame callback)
+			mFastMjpeg = requestMode && !mFrameCallbackObj;
+			mScaleDenom = 1;
+			if (mFastMjpeg) {
+				const long pixels = (long)frameWidth * frameHeight;
+				while ((mScaleDenom < 8) && (pixels / (mScaleDenom * mScaleDenom) > PREVIEW_MAX_PIXELS)) {
+					mScaleDenom *= 2;
+				}
+				LOGI("fast MJPEG preview, scale 1/%d", mScaleDenom);
+			}
 			pthread_mutex_lock(&preview_mutex);
 			if (LIKELY(mPreviewWindow)) {
 				ANativeWindow_setBuffersGeometry(mPreviewWindow,
-					frameWidth, frameHeight, previewFormat);
+					(frameWidth + mScaleDenom - 1) / mScaleDenom,
+					(frameHeight + mScaleDenom - 1) / mScaleDenom, previewFormat);
 			}
 			pthread_mutex_unlock(&preview_mutex);
 		} else {
 			frameWidth = requestWidth;
 			frameHeight = requestHeight;
+			mFastMjpeg = requestMode && !mFrameCallbackObj;
+			mScaleDenom = 1;
 		}
 		frameMode = requestMode;
 		frameBytes = frameWidth * frameHeight * (!requestMode ? 2 : 4);
@@ -545,7 +563,24 @@ void UVCPreview::do_preview(uvc_stream_ctrl_t *ctrl) {
 #if LOCAL_DEBUG
 		LOGI("Streaming...");
 #endif
-		if (frameMode) {
+		if (frameMode && mFastMjpeg) {
+			// MJPEG mode, fast path: reduced size decode straight to RGBX
+			int winW = (frameWidth + mScaleDenom - 1) / mScaleDenom;
+			int winH = (frameHeight + mScaleDenom - 1) / mScaleDenom;
+			for ( ; LIKELY(isRunning()) ; ) {
+				frame_mjpeg = waitPreviewFrame();
+				if (LIKELY(frame_mjpeg)) {
+					frame = get_frame(((frame_mjpeg->width + mScaleDenom - 1) / mScaleDenom)
+						* ((frame_mjpeg->height + mScaleDenom - 1) / mScaleDenom) * PREVIEW_PIXEL_BYTES);
+					result = uvc_mjpeg2rgbx_scaled(frame_mjpeg, frame, mScaleDenom);
+					recycle_frame(frame_mjpeg);
+					if (LIKELY(!result)) {
+						draw_rgbx_one(frame, &winW, &winH);
+					}
+					recycle_frame(frame);
+				}
+			}
+		} else if (frameMode) {
 			// MJPEG mode
 			for ( ; LIKELY(isRunning()) ; ) {
 				frame_mjpeg = waitPreviewFrame();
@@ -642,6 +677,20 @@ int copyToSurface(uvc_frame_t *frame, ANativeWindow **window) {
 		result = -1;
 	}
 	return result; //RETURN(result, int);
+}
+
+// draw a RGBX frame as it is, keeping the geometry of the window in sync with the frame size
+void UVCPreview::draw_rgbx_one(uvc_frame_t *frame, int *winW, int *winH) {
+	pthread_mutex_lock(&preview_mutex);
+	if (LIKELY(mPreviewWindow)) {
+		if (UNLIKELY((frame->width != *winW) || (frame->height != *winH))) {
+			ANativeWindow_setBuffersGeometry(mPreviewWindow, frame->width, frame->height, previewFormat);
+			*winW = frame->width;
+			*winH = frame->height;
+		}
+		copyToSurface(frame, &mPreviewWindow);
+	}
+	pthread_mutex_unlock(&preview_mutex);
 }
 
 // changed to return original frame instead of returning converted frame even if convert_func is not null.

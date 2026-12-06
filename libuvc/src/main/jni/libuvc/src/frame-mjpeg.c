@@ -452,6 +452,99 @@ fail:
 	return UVC_ERROR_OTHER+1;
 }
 
+/** @brief Convert an MJPEG frame to RGBX, decoding at a reduced size
+ *
+ * The reduction is done by libjpeg(-turbo) inside the IDCT, so it's much
+ * cheaper than decoding the whole picture and scaling it afterwards:
+ * the work is roughly divided by scale_denom * scale_denom.
+ * The size of the output is ceil(width / scale_denom) x ceil(height / scale_denom)
+ * and it's written in out->width / out->height.
+ *
+ * @param in MJPEG frame
+ * @param out RGBX frame
+ * @param scale_denom 1, 2, 4 or 8
+ */
+uvc_error_t uvc_mjpeg2rgbx_scaled(uvc_frame_t *in, uvc_frame_t *out, int scale_denom) {
+	struct jpeg_decompress_struct dinfo;
+	struct error_mgr jerr;
+	size_t lines_read = 0;
+	size_t remaining;
+	uint8_t *data;
+	int out_step;
+	int num_scanlines, i, max_lines;
+	unsigned char *buffer[MAX_READLINE];
+
+	out->actual_bytes = 0;
+	if (UNLIKELY(in->frame_format != UVC_FRAME_FORMAT_MJPEG))
+		return UVC_ERROR_INVALID_PARAM;
+	if (UNLIKELY((scale_denom != 1) && (scale_denom != 2) && (scale_denom != 4) && (scale_denom != 8)))
+		return UVC_ERROR_INVALID_PARAM;
+
+	dinfo.err = jpeg_std_error(&jerr.super);
+	jerr.super.error_exit = _error_exit;
+
+	if (setjmp(jerr.jmp)) {
+		goto fail;
+	}
+
+	jpeg_create_decompress(&dinfo);
+	jpeg_mem_src(&dinfo, in->data, in->actual_bytes);
+	jpeg_read_header(&dinfo, TRUE);
+
+	if (dinfo.dc_huff_tbl_ptrs[0] == NULL) {
+		/* This frame is missing the Huffman tables: fill in the standard ones */
+		insert_huff_tables(&dinfo);
+	}
+
+	dinfo.out_color_space = JCS_EXT_RGBA;
+	dinfo.dct_method = JDCT_IFAST;
+	dinfo.do_fancy_upsampling = FALSE;	// faster, not visible at preview size
+	dinfo.scale_num = 1;
+	dinfo.scale_denom = scale_denom;
+	jpeg_calc_output_dimensions(&dinfo);
+
+	if (uvc_ensure_frame_size(out, (size_t)dinfo.output_width * dinfo.output_height * 4) < 0) {
+		jpeg_destroy_decompress(&dinfo);
+		return UVC_ERROR_NO_MEM;
+	}
+	// take these after uvc_ensure_frame_size, it can reallocate the buffer
+	data = (uint8_t *)out->data;
+	out->width = dinfo.output_width;
+	out->height = dinfo.output_height;
+	out->frame_format = UVC_FRAME_FORMAT_RGBX;
+	out->step = out->width * 4;
+	out->sequence = in->sequence;
+	out->capture_time = in->capture_time;
+	out->source = in->source;
+	out_step = out->step;
+
+	jpeg_start_decompress(&dinfo);
+
+	while (dinfo.output_scanline < dinfo.output_height) {
+		remaining = dinfo.output_height - dinfo.output_scanline;
+		max_lines = remaining < MAX_READLINE ? (int)remaining : MAX_READLINE;
+		buffer[0] = data + lines_read * out_step;
+		for (i = 1; i < max_lines; i++)
+			buffer[i] = buffer[i-1] + out_step;
+		num_scanlines = jpeg_read_scanlines(&dinfo, buffer, max_lines);
+		if (UNLIKELY(num_scanlines <= 0))
+			break;
+		lines_read += num_scanlines;
+	}
+	if (lines_read == out->height) {
+		out->actual_bytes = (size_t)out->width * out->height * 4;
+		jpeg_finish_decompress(&dinfo);
+	} else {
+		jpeg_abort_decompress(&dinfo);
+	}
+	jpeg_destroy_decompress(&dinfo);
+	return lines_read == out->height ? UVC_SUCCESS : UVC_ERROR_OTHER;
+
+fail:
+	jpeg_destroy_decompress(&dinfo);
+	return UVC_ERROR_OTHER+1;
+}
+
 static inline unsigned char sat(int i) {
 	return (unsigned char) (i >= 255 ? 255 : (i < 0 ? 0 : i));
 }
