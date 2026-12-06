@@ -10,3 +10,5 @@
 .externalNativeBuild
 .tags*
 .cxx/
+/libuvc/src/main/obj
+/libuvc/src/main/libs

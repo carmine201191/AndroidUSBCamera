@@ -56,7 +56,19 @@ String getNdkBuildPath() {
 task ndkBuild(type: Exec, description: 'Compile JNI source via NDK') {
 	println('executing ndkBuild')
 	def ndkBuildPath = getNdkBuildPath();
-	commandLine ndkBuildPath, '-j8', '-C', file('src/main').absolutePath
+	// write the built libraries straight into jniLibs, that's the folder packed into the APK
+	// (by default ndk-build writes into src/main/libs, which is NOT packed, so changes in
+	// the native code were silently ignored in favour of the prebuilt libraries).
+	// libUACAudio.so is not built from source here, so the prebuilt one is kept.
+	commandLine ndkBuildPath, '-j8', '-C', file('src/main').absolutePath,
+			'NDK_LIBS_OUT=' + file('src/main/jniLibs').absolutePath
+}
+
+// the native libraries must be rebuilt before they are merged into the APK
+tasks.whenTaskAdded { task ->
+	if (task.name.startsWith('merge') && task.name.endsWith('JniLibFolders')) {
+		task.dependsOn ndkBuild
+	}
 }
 
 task ndkClean(type: Exec, description: 'clean JNI libraries') {
