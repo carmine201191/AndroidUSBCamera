@@ -54,7 +54,9 @@ import com.jiangdg.ausbc.render.effect.EffectBlackWhite
 import com.jiangdg.ausbc.render.effect.EffectSoul
 import com.jiangdg.ausbc.render.effect.EffectZoom
 import com.jiangdg.ausbc.render.effect.bean.CameraEffect
+import com.jiangdg.ausbc.camera.bean.CameraRequest
 import com.jiangdg.ausbc.render.env.DigitalZoomState
+import com.jiangdg.ausbc.render.env.RotateType
 import com.jiangdg.ausbc.utils.*
 import com.jiangdg.ausbc.utils.bus.BusKey
 import com.jiangdg.ausbc.utils.bus.EventBus
@@ -164,6 +166,34 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         mViewBinding.albumPreviewIv.setTheme(PreviewImageView.Theme.DARK)
         switchLayoutClick()
         initDigitalZoom()
+        initScaleMode()
+    }
+
+    /**
+     * FILL (default): the video covers the whole screen, the edges that don't fit are cropped.
+     * FIT: the whole video is visible, with black bars if the aspect ratios differ.
+     */
+    private fun initScaleMode() {
+        val view = mViewBinding.cameraViewContainer.getChildAt(0) as? AspectRatioTextureView ?: return
+        view.setScaleMode(AspectRatioTextureView.ScaleMode.FILL)
+        updateScaleModeText(view.getScaleMode())
+        mViewBinding.scaleModeTv.setOnClickListener {
+            val next = if (view.getScaleMode() == AspectRatioTextureView.ScaleMode.FILL) {
+                AspectRatioTextureView.ScaleMode.FIT
+            } else {
+                AspectRatioTextureView.ScaleMode.FILL
+            }
+            view.setScaleMode(next)
+            updateScaleModeText(next)
+        }
+    }
+
+    private fun updateScaleModeText(mode: AspectRatioTextureView.ScaleMode) {
+        mViewBinding.scaleModeTv.text = if (mode == AspectRatioTextureView.ScaleMode.FILL) {
+            "FILL"
+        } else {
+            "FIT"
+        }
     }
 
     /**
@@ -361,6 +391,25 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     override fun getGravity(): Int = Gravity.CENTER
+
+    /**
+     * The video is shown full screen, so ask for a high resolution by default.
+     * If the camera doesn't support it, the closest supported size is used
+     * (the resolution button lets the user pick any supported size).
+     */
+    override fun getCameraRequest(): CameraRequest {
+        return CameraRequest.Builder()
+            .setPreviewWidth(1920)
+            .setPreviewHeight(1080)
+            .setRenderMode(CameraRequest.RenderMode.OPENGL)
+            .setDefaultRotateType(RotateType.ANGLE_0)
+            .setAudioSource(CameraRequest.AudioSource.SOURCE_SYS_MIC)
+            .setPreviewFormat(CameraRequest.PreviewFormat.FORMAT_MJPEG)
+            .setAspectRatioShow(true)
+            .setCaptureRawImage(false)
+            .setRawPreviewData(false)
+            .create()
+    }
 
     override fun onViewClick(mode: CaptureMediaView.CaptureMode?) {
         if (! isCameraOpened()) {

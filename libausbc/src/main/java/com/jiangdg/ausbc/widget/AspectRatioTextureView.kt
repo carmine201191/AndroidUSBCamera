@@ -31,6 +31,18 @@ import kotlin.math.abs
 class AspectRatioTextureView: TextureView, IAspectRatio {
 
     private var mAspectRatio = -1.0
+    private var mScaleMode = ScaleMode.FIT
+
+    /**
+     * How the preview is sized inside its parent
+     *
+     *  - [FIT]: the whole picture is visible, black bars if the aspect ratios differ (default)
+     *  - [FILL]: the picture covers the whole parent, the edges that don't fit are cropped
+     */
+    enum class ScaleMode {
+        FIT,
+        FILL
+    }
 
     constructor(context: Context) : this(context, null)
     constructor(context: Context, attributeSet: AttributeSet?) : this(context, attributeSet, 0)
@@ -67,6 +79,20 @@ class AspectRatioTextureView: TextureView, IAspectRatio {
         }
     }
 
+    /**
+     * Set how the preview is sized inside its parent, see [ScaleMode].
+     * The parent must clip its children (default for FrameLayout) in [ScaleMode.FILL].
+     */
+    fun setScaleMode(mode: ScaleMode) {
+        if (mScaleMode == mode) {
+            return
+        }
+        mScaleMode = mode
+        requestLayout()
+    }
+
+    fun getScaleMode(): ScaleMode = mScaleMode
+
     private fun setAspectRatio(aspectRatio: Double) {
         if (aspectRatio < 0 || mAspectRatio == aspectRatio) {
             return
@@ -90,9 +116,10 @@ class AspectRatioTextureView: TextureView, IAspectRatio {
         var wMeasureSpec = widthMeasureSpec
         var hMeasureSpec = heightMeasureSpec
         if (mAspectRatio > 0 && abs(diff) > 0.01) {
-            // diff > 0， 按宽缩放
-            // diff < 0， 按高缩放
-            if (diff > 0) {
+            // FIT: diff > 0, scale by width; diff < 0, scale by height (whole picture visible)
+            // FILL: the opposite, the view is bigger than the parent and gets clipped
+            val scaleByWidth = if (mScaleMode == ScaleMode.FIT) diff > 0 else diff <= 0
+            if (scaleByWidth) {
                 initialHeight = (initialWidth / mAspectRatio).toInt()
             } else {
                 initialWidth = (initialHeight * mAspectRatio).toInt()
