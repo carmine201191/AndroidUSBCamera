@@ -40,7 +40,27 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace --console=plain :app:assembleDebug 2>&1 | tee build.log
+
+      # on failure, show the interesting part of the log on the main page of the run
+      # (scroll down below "Annotations"), so it can be copied without digging in the log
+      - name: Show the build error
+        if: failure()
+        run: |
+          {
+            echo "## Build error"
+            echo
+            echo "### Lines with errors"
+            echo '```'
+            grep -n -E "error:|Error:|FAILURE|What went wrong|Execution failed|No such file|undefined reference|fatal" build.log | head -60 || true
+            echo '```'
+            echo
+            echo "### Last 80 lines of the log"
+            echo '```'
+            tail -n 80 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
