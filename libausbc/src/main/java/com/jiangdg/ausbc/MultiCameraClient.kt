@@ -267,6 +267,13 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         private var mDigitalZoom: DigitalZoomState = DigitalZoomState()
         @Volatile
         private var mRotateType: RotateType? = null
+
+        /**
+         * Frames taken for each still: with more than one the sharpest is saved
+         * (full resolution stills of MJPEG cameras only), 1 = single shot.
+         */
+        @Volatile
+        var burstShots: Int = 1
         private var mCameraView: Any? = null
         private var mCameraStateCallback: ICameraStateCallBack? = null
         private var mSizeChangedFuture: SettableFuture<Pair<Int, Int>>? = null

@@ -315,15 +315,36 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         if (! CameraUtils.hasStoragePermission(ctx)) {
             return false
         }
-        val raw = try {
-            mUvcCamera?.getSnapshotJpeg(STILL_TIMEOUT_MS)
-        } catch (e: Throwable) {
-            null
+        // one frame, or several (burst) of which the sharpest is kept
+        val shots = burstShots.coerceIn(1, MAX_BURST)
+        if (shots > 1) {
+            mMainHandler.post { callback.onBegin() }
         }
-        val jpeg = FullResStill.prepareJpeg(raw)
+        var jpeg: ByteArray? = null
+        var bestScore = -1.0
+        for (i in 0 until shots) {
+            val raw = try {
+                mUvcCamera?.getSnapshotJpeg(STILL_TIMEOUT_MS)
+            } catch (e: Throwable) {
+                null
+            }
+            val candidate = FullResStill.prepareJpeg(raw) ?: continue
+            if (shots == 1) {
+                jpeg = candidate
+                break
+            }
+            val score = FullResStill.sharpness(candidate, zoom)
+            if (jpeg == null || score > bestScore) {
+                jpeg = candidate
+                bestScore = score
+            }
+        }
         if (jpeg == null) {
             Logger.w(TAG, "full resolution still not available, using the preview size")
             return false
+        }
+        if (shots > 1) {
+            Logger.i(TAG, "burst of $shots frames, best sharpness = $bestScore")
         }
         val date = mDateFormat.format(System.currentTimeMillis())
         val title = savePath ?: "IMG_AUSBC_$date"
@@ -346,7 +367,9 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         values.put(MediaStore.Images.ImageColumns.LATITUDE, location?.latitude)
         ctx.contentResolver?.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
         mMainHandler.post {
-            callback.onBegin()
+            if (shots == 1) {
+                callback.onBegin()
+            }
             callback.onComplete(path)
         }
         Logger.i(TAG, "full resolution still saved, ${size[0]}x${size[1]}, path = $path")
@@ -623,5 +646,6 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         private const val MIN_FS = 1
         private const val MAX_FPS = 61
         private const val STILL_TIMEOUT_MS = 2500
+        private const val MAX_BURST = 10
     }
 }

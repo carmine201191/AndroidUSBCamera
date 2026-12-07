@@ -150,6 +150,8 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
 
     private var mCameraMode = CaptureMediaView.CaptureMode.MODE_CAPTURE_PIC
     private var mZoomTouchListener: DigitalZoomTouchListener? = null
+    private var mBrightnessMin = 0
+    private var mBurstShots = 1
 
     private lateinit var mViewBinding: FragmentDemoBinding
 
@@ -167,6 +169,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         switchLayoutClick()
         initDigitalZoom()
         initScaleMode()
+        initAdjustPanel()
         mViewBinding.cameraInfoTv.setOnClickListener {
             showCameraInfo()
         }
@@ -239,7 +242,60 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         }
     }
 
+    /**
+     * MENU: panel with the zoom, brightness and burst sliders
+     */
+    private fun initAdjustPanel() {
+        mViewBinding.menuTv.setOnClickListener {
+            mViewBinding.adjustPanel.visibility =
+                if (mViewBinding.adjustPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        // zoom 1.0x .. 8.0x in steps of 0.1
+        mViewBinding.zoomSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                mZoomTouchListener?.setScale(1f + progress / 10f)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        // brightness range comes from the camera, set in handleCameraOpened()
+        mViewBinding.brightnessSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                val value = progress + mBrightnessMin
+                (getCurrentCamera() as? CameraUVC)?.setBrightness(value)
+                mViewBinding.brightnessLabelTv.text = "Brightness $value"
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        // burst: take several frames and keep the sharpest one
+        mViewBinding.burstSb.progress = BURST_STEPS.indexOf(mBurstShots).coerceAtLeast(0)
+        updateBurstLabel()
+        mViewBinding.burstSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                mBurstShots = BURST_STEPS[progress.coerceIn(0, BURST_STEPS.size - 1)]
+                getCurrentCamera()?.burstShots = mBurstShots
+                updateBurstLabel()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
+    private fun updateBurstLabel() {
+        mViewBinding.burstLabelTv.text = if (mBurstShots <= 1) {
+            "Burst: off"
+        } else {
+            "Burst: $mBurstShots shots, keeps the sharpest"
+        }
+    }
+
     private fun updateZoomIndicator(state: DigitalZoomState) {
+        // keep the slider in line with pinch / double tap
+        mViewBinding.zoomSb.progress = Math.round((state.scale - 1f) * 10f).coerceIn(0, mViewBinding.zoomSb.max)
+        mViewBinding.zoomLabelTv.text = String.format(Locale.US, "Zoom %.1fx", state.scale)
         mViewBinding.zoomIndicatorTv.apply {
             if (state.isZoomed) {
                 text = String.format(Locale.US, "x%.1f", state.scale)
@@ -358,22 +414,18 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mZoomTouchListener?.restore(it)
             updateZoomIndicator(it)
         }
-        mViewBinding.brightnessSb.max = (getCurrentCamera() as? CameraUVC)?.getBrightnessMax() ?: 100
-        mViewBinding.brightnessSb.progress = (getCurrentCamera() as? CameraUVC)?.getBrightness() ?: 0
-        Logger.i(TAG, "max = ${mViewBinding.brightnessSb.max}, progress = ${mViewBinding.brightnessSb.progress}")
-        mViewBinding.brightnessSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                (getCurrentCamera() as? CameraUVC)?.setBrightness(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {
-
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
-
-            }
-        })
+        // brightness slider: range given by the camera
+        (getCurrentCamera() as? CameraUVC)?.also { cam ->
+            val min = cam.getBrightnessMin() ?: 0
+            val max = cam.getBrightnessMax() ?: 100
+            mBrightnessMin = min
+            mViewBinding.brightnessSb.max = (max - min).coerceAtLeast(1)
+            val cur = cam.getBrightness() ?: min
+            mViewBinding.brightnessSb.progress = (cur - min).coerceIn(0, mViewBinding.brightnessSb.max)
+            mViewBinding.brightnessLabelTv.text = "Brightness $cur"
+        }
+        // keep the burst setting after the camera is reopened
+        getCurrentCamera()?.burstShots = mBurstShots
         ToastUtils.show("camera opened success")
     }
 
@@ -991,6 +1043,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     companion object {
+        private val BURST_STEPS = intArrayOf(1, 3, 5, 8)
         private const val TAG  = "DemoFragment"
         private const val WHAT_START_TIMER = 0x00
         private const val WHAT_STOP_TIMER = 0x01

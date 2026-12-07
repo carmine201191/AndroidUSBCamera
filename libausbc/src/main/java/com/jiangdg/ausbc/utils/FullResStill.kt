@@ -35,6 +35,7 @@ import java.io.FileOutputStream
 object FullResStill {
     private const val TAG = "FullResStill"
     private const val CROP_JPEG_QUALITY = 95
+    private const val SHARPNESS_SIZE = 1000
 
     // Standard JPEG Huffman tables (Annex K). Many UVC cameras leave the DHT out of
     // their MJPEG frames, which makes strict decoders refuse the file.
@@ -92,6 +93,74 @@ object FullResStill {
         val top = (1f - (1f - zoom.translateY) / s) / 2f
         val bottom = (1f - (-1f - zoom.translateY) / s) / 2f
         return floatArrayOf(left, top, right, bottom)
+    }
+
+    /**
+     * Sharpness score of a frame (variance of the Laplacian of a reduced luma image),
+     * higher is sharper. Only the area visible with [zoom] is judged. Frames of the same
+     * scene can be compared with each other.
+     */
+    fun sharpness(jpeg: ByteArray, zoom: DigitalZoomState): Double {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
+            val w = bounds.outWidth
+            val h = bounds.outHeight
+            if (w <= 0 || h <= 0) return -1.0
+            var rect = Rect(0, 0, w, h)
+            if (zoom.isZoomed) {
+                val a = visibleArea(zoom.clamped())
+                rect = Rect(
+                    (a[0] * w).toInt().coerceIn(0, w - 2),
+                    (a[1] * h).toInt().coerceIn(0, h - 2),
+                    Math.round(a[2] * w).coerceIn(2, w),
+                    Math.round(a[3] * h).coerceIn(2, h)
+                )
+            }
+            // about 1000 px on the long side is enough to rank the frames and is cheap
+            var sample = 1
+            while (maxOf(rect.width(), rect.height()) / (sample * 2) >= SHARPNESS_SIZE) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val bmp: Bitmap? = if (rect.width() == w && rect.height() == h) {
+                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+            } else {
+                val decoder = BitmapRegionDecoder.newInstance(jpeg, 0, jpeg.size, false)
+                try {
+                    decoder.decodeRegion(rect, opts)
+                } finally {
+                    decoder.recycle()
+                }
+            }
+            if (bmp == null) return -1.0
+            val bw = bmp.width
+            val bh = bmp.height
+            val px = IntArray(bw * bh)
+            bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
+            bmp.recycle()
+            val luma = IntArray(px.size) { i ->
+                val c = px[i]
+                (((c shr 16) and 0xFF) * 77 + ((c shr 8) and 0xFF) * 150 + (c and 0xFF) * 29) shr 8
+            }
+            var sum = 0.0
+            var sumSq = 0.0
+            var n = 0
+            for (y in 1 until bh - 1) {
+                val row = y * bw
+                for (x in 1 until bw - 1) {
+                    val i = row + x
+                    val lap = 4 * luma[i] - luma[i - 1] - luma[i + 1] - luma[i - bw] - luma[i + bw]
+                    sum += lap
+                    sumSq += lap.toDouble() * lap
+                    n++
+                }
+            }
+            if (n == 0) return -1.0
+            val mean = sum / n
+            sumSq / n - mean * mean
+        } catch (e: Throwable) {
+            Logger.w(TAG, "sharpness failed, err = ${e.localizedMessage}")
+            -1.0
+        }
     }
 
     /**
