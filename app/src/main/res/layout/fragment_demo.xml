@@ -40,7 +40,7 @@
     <ImageView
         android:id="@+id/settingsBtn"
         style="@style/Camera2TopButtonStyle"
-        android:src="@mipmap/camera_toolbar_more"
+        android:src="@drawable/ic_scale_fill"
         app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
         app:layout_constraintEnd_toStartOf="@id/effects_btn"
         app:layout_constraintHorizontal_chainStyle="spread"
@@ -50,7 +50,7 @@
     <ImageView
         android:id="@+id/effects_btn"
         style="@style/Camera2TopButtonStyle"
-        android:src="@mipmap/camera_toolbar_filter"
+        android:src="@drawable/ic_info"
         app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
         app:layout_constraintEnd_toStartOf="@id/cameraTypeBtn"
         app:layout_constraintStart_toEndOf="@id/settingsBtn"
@@ -59,7 +59,7 @@
     <ImageView
         android:id="@+id/cameraTypeBtn"
         style="@style/Camera2TopButtonStyle"
-        android:src="@mipmap/camera_toolbar_type"
+        android:src="@drawable/ic_menu_sliders"
         app:layout_constraintBottom_toTopOf="@id/toolbarBottomBarrier"
         app:layout_constraintEnd_toStartOf="@id/voiceBtn"
         app:layout_constraintStart_toEndOf="@id/effects_btn"
@@ -240,44 +240,18 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginTop="12dp"
-        android:textColor="@color/white"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/cameraViewContainer" />
-
-    <!-- FILL / FIT toggle: FILL covers the whole screen (edges cropped), FIT shows the whole picture -->
-    <TextView
-        android:id="@+id/scaleModeTv"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="12dp"
         android:background="#80000000"
         android:paddingStart="10dp"
         android:paddingTop="4dp"
         android:paddingEnd="10dp"
         android:paddingBottom="4dp"
         android:textColor="@color/white"
-        android:textSize="16sp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/toolbarBg" />
 
-    <!-- camera info: VID:PID and formats / sizes / fps declared by the camera -->
-    <TextView
-        android:id="@+id/cameraInfoTv"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="12dp"
-        android:background="#80000000"
-        android:paddingStart="10dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="4dp"
-        android:text="INFO"
-        android:textColor="@color/white"
-        android:textSize="16sp"
-        app:layout_constraintStart_toEndOf="@+id/scaleModeTv"
-        app:layout_constraintTop_toBottomOf="@+id/toolbarBg" />
+
+
+
 
     <!-- digital zoom indicator: visible only when zoomed, tap to go back to 1x -->
     <TextView
@@ -307,23 +281,7 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- MENU button: shows / hides the panel with the zoom, brightness and burst sliders -->
-    <TextView
-        android:id="@+id/menuTv"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginTop="12dp"
-        android:background="#80000000"
-        android:paddingStart="10dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="10dp"
-        android:paddingBottom="4dp"
-        android:text="MENU"
-        android:textColor="@color/white"
-        android:textSize="16sp"
-        app:layout_constraintStart_toEndOf="@+id/cameraInfoTv"
-        app:layout_constraintTop_toBottomOf="@+id/toolbarBg" />
+
 
     <!-- sliders: zoom, brightness, burst shots -->
     <LinearLayout

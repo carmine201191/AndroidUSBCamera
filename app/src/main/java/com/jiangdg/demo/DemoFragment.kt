@@ -172,9 +172,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         initDigitalZoom()
         initScaleMode()
         initAdjustPanel()
-        mViewBinding.cameraInfoTv.setOnClickListener {
-            showCameraInfo()
-        }
     }
 
     /**
@@ -207,24 +204,32 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private fun initScaleMode() {
         val view = mViewBinding.cameraViewContainer.getChildAt(0) as? AspectRatioTextureView ?: return
         view.setScaleMode(AspectRatioTextureView.ScaleMode.FILL)
-        updateScaleModeText(view.getScaleMode())
-        mViewBinding.scaleModeTv.setOnClickListener {
-            val next = if (view.getScaleMode() == AspectRatioTextureView.ScaleMode.FILL) {
-                AspectRatioTextureView.ScaleMode.FIT
-            } else {
-                AspectRatioTextureView.ScaleMode.FILL
-            }
-            view.setScaleMode(next)
-            updateScaleModeText(next)
-        }
+        updateScaleModeIcon(view.getScaleMode())
     }
 
-    private fun updateScaleModeText(mode: AspectRatioTextureView.ScaleMode) {
-        mViewBinding.scaleModeTv.text = if (mode == AspectRatioTextureView.ScaleMode.FILL) {
-            "FILL"
+    /** Top bar, first icon. */
+    private fun toggleScaleMode() {
+        val view = mViewBinding.cameraViewContainer.getChildAt(0) as? AspectRatioTextureView ?: return
+        val next = if (view.getScaleMode() == AspectRatioTextureView.ScaleMode.FILL) {
+            AspectRatioTextureView.ScaleMode.FIT
         } else {
-            "FIT"
+            AspectRatioTextureView.ScaleMode.FILL
         }
+        view.setScaleMode(next)
+        updateScaleModeIcon(next)
+        ToastUtils.show(
+            if (next == AspectRatioTextureView.ScaleMode.FILL) {
+                "FILL: the video covers the whole screen"
+            } else {
+                "FIT: the whole video is visible"
+            }
+        )
+    }
+
+    private fun updateScaleModeIcon(mode: AspectRatioTextureView.ScaleMode) {
+        mViewBinding.settingsBtn.setImageResource(
+            if (mode == AspectRatioTextureView.ScaleMode.FILL) R.drawable.ic_scale_fill else R.drawable.ic_scale_fit
+        )
     }
 
     /**
@@ -299,10 +304,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
      * MENU: panel with the zoom, brightness and burst sliders
      */
     private fun initAdjustPanel() {
-        mViewBinding.menuTv.setOnClickListener {
-            mViewBinding.adjustPanel.visibility =
-                if (mViewBinding.adjustPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
         updateAutoFocusLabel(true)
         mViewBinding.autoFocusTv.setOnClickListener {
             (getCurrentCamera() as? CameraUVC)?.also {
@@ -690,13 +691,16 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                             }
                         }
                     }
+                    // top bar: FILL/FIT, INFO, MENU (zoom, brightness, burst)
+                    mViewBinding.settingsBtn -> {
+                        toggleScaleMode()
+                    }
                     mViewBinding.effectsBtn -> {
-                        showEffectDialog()
+                        showCameraInfo()
                     }
                     mViewBinding.cameraTypeBtn -> {
-                    }
-                    mViewBinding.settingsBtn -> {
-                        showMoreMenu()
+                        mViewBinding.adjustPanel.visibility =
+                            if (mViewBinding.adjustPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
                     }
                     mViewBinding.voiceBtn -> {
                         playMic()
