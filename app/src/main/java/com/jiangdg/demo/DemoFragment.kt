@@ -48,6 +48,7 @@ import com.jiangdg.ausbc.base.CameraFragment
 import com.jiangdg.ausbc.callback.ICameraStateCallBack
 import com.jiangdg.demo.databinding.FragmentDemoBinding
 import com.jiangdg.ausbc.callback.ICaptureCallBack
+import com.jiangdg.ausbc.callback.IFocusCallBack
 import com.jiangdg.ausbc.callback.IPlayCallBack
 import com.jiangdg.ausbc.camera.CameraUVC
 import com.jiangdg.ausbc.render.effect.EffectBlackWhite
@@ -152,6 +153,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private var mZoomTouchListener: DigitalZoomTouchListener? = null
     private var mBrightnessMin = 0
     private var mBurstShots = 1
+    private var mAutoFocusOn = true
 
     private lateinit var mViewBinding: FragmentDemoBinding
 
@@ -235,10 +237,61 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             updateZoomIndicator(state)
         }
         mZoomTouchListener = listener
+        listener.onTap = { x, y, w, h -> focusOnTap(x, y, w, h) }
         // the preview view is the only child of the container, see CameraFragment.initView()
         mViewBinding.cameraViewContainer.getChildAt(0)?.setOnTouchListener(listener)
         mViewBinding.zoomIndicatorTv.setOnClickListener {
             listener.reset()
+        }
+    }
+
+    /**
+     * Tap on the picture: focus on that point. Autofocus stays the normal mode, a tap locks the
+     * focus where it is sharpest around the point; the Autofocus line in MENU goes back to auto.
+     */
+    private fun focusOnTap(x: Float, y: Float, viewW: Int, viewH: Int) {
+        val camera = getCurrentCamera() as? CameraUVC ?: return
+        if (viewW <= 0 || viewH <= 0) return
+        // the picture shown is the part of the camera frame left by the digital zoom
+        val area = FullResStill.visibleArea((getDigitalZoomState() ?: DigitalZoomState()).clamped())
+        val fx = (area[0] + (x / viewW) * (area[2] - area[0])).coerceIn(0f, 1f)
+        val fy = (area[1] + (y / viewH) * (area[3] - area[1])).coerceIn(0f, 1f)
+        // marker at the finger position
+        val photoView = mViewBinding.cameraViewContainer.getChildAt(0) ?: return
+        val loc = IntArray(2)
+        photoView.getLocationOnScreen(loc)
+        val rootLoc = IntArray(2)
+        mViewBinding.root.getLocationOnScreen(rootLoc)
+        val ring = mViewBinding.focusRingIv
+        ring.animate().cancel()
+        ring.translationX = loc[0] + x - rootLoc[0] - ring.layoutParams.width / 2f
+        ring.translationY = loc[1] + y - rootLoc[1] - ring.layoutParams.height / 2f
+        camera.focusAt(fx, fy, object : IFocusCallBack {
+            override fun onFocusStart() {
+                ring.setColorFilter(0xFFFFD600.toInt())
+                ring.alpha = 1f
+                ring.visibility = View.VISIBLE
+            }
+
+            override fun onFocusDone(success: Boolean, autoFocusOn: Boolean, message: String) {
+                ring.setColorFilter(if (success) 0xFF00E676.toInt() else 0xFFFF5252.toInt())
+                ring.alpha = 1f
+                ring.visibility = View.VISIBLE
+                ring.animate().alpha(0f).setStartDelay(1200).setDuration(400).withEndAction {
+                    ring.visibility = View.GONE
+                }.start()
+                updateAutoFocusLabel(autoFocusOn)
+                ToastUtils.show(message)
+            }
+        })
+    }
+
+    private fun updateAutoFocusLabel(autoFocusOn: Boolean) {
+        mAutoFocusOn = autoFocusOn
+        mViewBinding.autoFocusTv.text = if (autoFocusOn) {
+            "Autofocus: ON (tap the picture to focus on a point)"
+        } else {
+            "Autofocus: OFF, focus locked (tap here for autofocus)"
         }
     }
 
@@ -249,6 +302,13 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         mViewBinding.menuTv.setOnClickListener {
             mViewBinding.adjustPanel.visibility =
                 if (mViewBinding.adjustPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        updateAutoFocusLabel(true)
+        mViewBinding.autoFocusTv.setOnClickListener {
+            (getCurrentCamera() as? CameraUVC)?.also {
+                it.setAutoFocus(true)
+                updateAutoFocusLabel(true)
+            }
         }
         // zoom 1.0x .. 8.0x in steps of 0.1
         mViewBinding.zoomSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -424,6 +484,8 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mViewBinding.brightnessSb.progress = (cur - min).coerceIn(0, mViewBinding.brightnessSb.max)
             mViewBinding.brightnessLabelTv.text = "Brightness $cur"
         }
+        // the camera starts in autofocus
+        updateAutoFocusLabel(true)
         // keep the burst setting after the camera is reopened
         getCurrentCamera()?.burstShots = mBurstShots
         ToastUtils.show("camera opened success")

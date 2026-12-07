@@ -297,6 +297,16 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/toolbarBg" />
 
+    <!-- tap to focus marker -->
+    <ImageView
+        android:id="@+id/focusRingIv"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:src="@drawable/focus_ring"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- MENU button: shows / hides the panel with the zoom, brightness and burst sliders -->
     <TextView
         android:id="@+id/menuTv"
@@ -361,6 +371,17 @@
             android:id="@+id/brightnessSb"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
+
+        <TextView
+            android:id="@+id/autoFocusTv"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Autofocus: ON"
+            android:textColor="@color/white"
+            android:textSize="15sp" />
 
         <TextView
             android:id="@+id/burstLabelTv"

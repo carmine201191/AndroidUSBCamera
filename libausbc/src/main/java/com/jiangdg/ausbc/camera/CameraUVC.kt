@@ -28,6 +28,7 @@ import com.jiangdg.ausbc.MultiCameraClient.Companion.CAPTURE_TIMES_OUT_SEC
 import com.jiangdg.ausbc.MultiCameraClient.Companion.MAX_NV21_DATA
 import com.jiangdg.ausbc.callback.ICameraStateCallBack
 import com.jiangdg.ausbc.callback.ICaptureCallBack
+import com.jiangdg.ausbc.callback.IFocusCallBack
 import com.jiangdg.ausbc.callback.IPreviewDataCallBack
 import com.jiangdg.ausbc.camera.bean.CameraRequest
 import com.jiangdg.ausbc.camera.bean.PreviewSize
@@ -40,7 +41,9 @@ import com.jiangdg.ausbc.utils.Utils
 import com.jiangdg.uvc.IFrameCallback
 import com.jiangdg.uvc.UVCCamera
 import java.io.File
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** UVC Camera
  *
@@ -301,6 +304,124 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         }
     }
 
+    private val mFocusExecutor by lazy { Executors.newSingleThreadExecutor() }
+    private val mFocusToken = AtomicInteger(0)
+
+    /** True if the camera lets the app set the focus position (UVC "Focus (Absolute)"). */
+    fun isManualFocusSupported(): Boolean {
+        return try {
+            mUvcCamera?.checkSupportFlag(UVCCamera.CTRL_FOCUS_ABS.toLong()) == true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /** True if the camera has its own autofocus (UVC "Focus, Auto"). */
+    fun isAutoFocusSupported(): Boolean {
+        return try {
+            mUvcCamera?.checkSupportFlag(UVCCamera.CTRL_FOCUS_AUTO.toLong()) == true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Focus on a point of the picture.
+     *
+     * UVC has no "focus here" command, so the app does it itself: autofocus is switched off, the
+     * focus position is swept from near to far, the sharpness of a window around the point is
+     * measured on frames from the camera and the sharpest position is kept (focus stays locked
+     * until [setAutoFocus] is called with true). Takes a few seconds.
+     * Cameras without manual focus only get their autofocus restarted.
+     *
+     * @param x horizontal position in the camera frame, 0..1 from the left
+     * @param y vertical position in the camera frame, 0..1 from the top
+     */
+    fun focusAt(x: Float, y: Float, callback: IFocusCallBack) {
+        val token = mFocusToken.incrementAndGet()
+        mFocusExecutor.submit {
+            val cam = mUvcCamera
+            if (cam == null || !isPreviewed) {
+                mMainHandler.post { callback.onFocusDone(false, false, "Camera not ready") }
+                return@submit
+            }
+            if (!isManualFocusSupported()) {
+                if (isAutoFocusSupported()) {
+                    try {
+                        cam.setAutoFocus(false)
+                        Thread.sleep(150)
+                        cam.setAutoFocus(true)
+                    } catch (e: Throwable) {
+                        Logger.w(TAG, "restart autofocus failed, err = ${e.localizedMessage}")
+                    }
+                    mMainHandler.post {
+                        callback.onFocusDone(true, true, "Autofocus restarted (this camera can't focus on a point)")
+                    }
+                } else {
+                    mMainHandler.post { callback.onFocusDone(false, false, "This camera has a fixed focus") }
+                }
+                return@submit
+            }
+            mMainHandler.post { callback.onFocusStart() }
+            try {
+                cam.setAutoFocus(false)
+                // window of about 20% of the frame width around the point, kept inside the frame
+                val halfW = 0.10f
+                val halfH = 0.10f
+                val left = (x - halfW).coerceIn(0f, 1f - 2 * halfW)
+                val top = (y - halfH).coerceIn(0f, 1f - 2 * halfH)
+                val area = floatArrayOf(left, top, left + 2 * halfW, top + 2 * halfH)
+                fun measure(position: Int): Double {
+                    cam.setFocus(position)
+                    Thread.sleep(FOCUS_SETTLE_MS)
+                    cam.getSnapshotJpeg(FOCUS_FRAME_TIMEOUT_MS)   // may predate the move, drop it
+                    val jpeg = FullResStill.prepareJpeg(cam.getSnapshotJpeg(FOCUS_FRAME_TIMEOUT_MS))
+                        ?: return -1.0
+                    return FullResStill.sharpnessArea(jpeg, area)
+                }
+                var bestPos = -1
+                var bestScore = -1.0
+                var measured = 0
+                fun tryPosition(position: Int): Boolean {
+                    if (mFocusToken.get() != token || !isPreviewed) return false
+                    val score = measure(position.coerceIn(0, 100))
+                    measured++
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestPos = position.coerceIn(0, 100)
+                    }
+                    return true
+                }
+                // coarse sweep over the whole range, then a finer one around the best position
+                var aborted = false
+                for (p in intArrayOf(0, 13, 25, 38, 50, 63, 75, 88, 100)) {
+                    if (!tryPosition(p)) { aborted = true; break }
+                }
+                if (!aborted && bestPos >= 0) {
+                    val center = bestPos
+                    for (d in intArrayOf(-9, -6, -3, 3, 6, 9)) {
+                        if (!tryPosition(center + d)) { aborted = true; break }
+                    }
+                }
+                if (aborted) {
+                    return@submit   // a newer request took over
+                }
+                if (bestPos < 0 || bestScore <= 0.0 || measured == 0) {
+                    cam.setAutoFocus(true)
+                    mMainHandler.post { callback.onFocusDone(false, true, "Focus failed, autofocus on") }
+                    return@submit
+                }
+                cam.setFocus(bestPos)
+                Logger.i(TAG, "focus at ($x, $y): position $bestPos, sharpness $bestScore")
+                mMainHandler.post { callback.onFocusDone(true, false, "Focus locked") }
+            } catch (e: Throwable) {
+                Logger.e(TAG, "focus failed, err = ${e.localizedMessage}", e)
+                try { mUvcCamera?.setAutoFocus(true) } catch (ignore: Throwable) { }
+                mMainHandler.post { callback.onFocusDone(false, true, "Focus failed, autofocus on") }
+            }
+        }
+    }
+
     // only an MJPEG stream carries ready-made JPEG frames
     override fun supportsFullResStill(): Boolean {
         return isPreviewed && mUvcCamera != null &&
@@ -398,6 +519,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         } catch (e: Exception) {
             null
         }
+        sb.append("Manual focus = ${isManualFocusSupported()}, autofocus = ${isAutoFocusSupported()}\n")
         sb.append("\nSupported formats (type 6 = MJPEG, type 4 = YUYV):\n")
         if (raw.isNullOrEmpty()) {
             sb.append("not available (camera closed?)")
@@ -436,6 +558,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
      * @param enable true enable auto focus
      */
     fun setAutoFocus(enable: Boolean) {
+        mFocusToken.incrementAndGet()   // stops a running focus search
         mUvcCamera?.autoFocus = enable
     }
 
@@ -647,5 +770,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         private const val MAX_FPS = 61
         private const val STILL_TIMEOUT_MS = 2500
         private const val MAX_BURST = 10
+        private const val FOCUS_SETTLE_MS = 220L
+        private const val FOCUS_FRAME_TIMEOUT_MS = 1500
     }
 }

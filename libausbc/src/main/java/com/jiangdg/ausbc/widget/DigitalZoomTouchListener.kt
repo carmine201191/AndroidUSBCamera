@@ -50,6 +50,12 @@ class DigitalZoomTouchListener(
     private val onZoomChanged: (DigitalZoomState) -> Unit
 ) : View.OnTouchListener {
     private val mController = DigitalZoomController(maxScale)
+
+    /**
+     * Single tap on the picture (not part of a double tap): x, y in view pixels, then
+     * the view width and height. Used for tap to focus.
+     */
+    var onTap: ((x: Float, y: Float, viewWidth: Int, viewHeight: Int) -> Unit)? = null
     private var mView: View? = null
     private var mLastFocusX = 0f
     private var mLastFocusY = 0f
@@ -97,6 +103,13 @@ class DigitalZoomTouchListener(
                 val view = mView ?: return false
                 // distance = previous - current, the picture must follow the finger
                 dispatch(mController.panBy(-distanceX, -distanceY, view.width, view.height))
+                return true
+            }
+
+            override fun onSingleTapConfirmed(e: MotionEvent?): Boolean {
+                val view = mView ?: return false
+                e ?: return false
+                onTap?.invoke(e.x, e.y, view.width, view.height)
                 return true
             }
 

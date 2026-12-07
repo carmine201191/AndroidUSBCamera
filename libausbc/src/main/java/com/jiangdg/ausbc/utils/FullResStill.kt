@@ -101,6 +101,14 @@ object FullResStill {
      * scene can be compared with each other.
      */
     fun sharpness(jpeg: ByteArray, zoom: DigitalZoomState): Double {
+        return sharpnessArea(jpeg, if (zoom.isZoomed) visibleArea(zoom.clamped()) else null)
+    }
+
+    /**
+     * Same as [sharpness] for an area of the frame given as fractions (0..1):
+     * left, top, right, bottom. null = the whole frame.
+     */
+    fun sharpnessArea(jpeg: ByteArray, area: FloatArray?): Double {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
@@ -108,13 +116,12 @@ object FullResStill {
             val h = bounds.outHeight
             if (w <= 0 || h <= 0) return -1.0
             var rect = Rect(0, 0, w, h)
-            if (zoom.isZoomed) {
-                val a = visibleArea(zoom.clamped())
+            if (area != null) {
                 rect = Rect(
-                    (a[0] * w).toInt().coerceIn(0, w - 2),
-                    (a[1] * h).toInt().coerceIn(0, h - 2),
-                    Math.round(a[2] * w).coerceIn(2, w),
-                    Math.round(a[3] * h).coerceIn(2, h)
+                    (area[0] * w).toInt().coerceIn(0, w - 2),
+                    (area[1] * h).toInt().coerceIn(0, h - 2),
+                    Math.round(area[2] * w).coerceIn(2, w),
+                    Math.round(area[3] * h).coerceIn(2, h)
                 )
             }
             // about 1000 px on the long side is enough to rank the frames and is cheap
