@@ -17,6 +17,7 @@ package com.jiangdg.ausbc.encode
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.view.Surface
 import com.jiangdg.ausbc.callback.IEncodeDataCallBack
@@ -144,7 +145,7 @@ class H264EncodeProcessor(
         } else if (width >= 640 || height >= 640) {
             bitRate *= 1.4F
         }
-        return bitRate.toInt()
+        return minOf(bitRate.toInt(), MAX_BITRATE)
     }
 
     /**
@@ -171,6 +172,48 @@ class H264EncodeProcessor(
     }
 
     companion object {
+        /**
+         * Biggest size not above (width, height), same aspect ratio, that the H.264 hardware
+         * encoder of this phone accepts at the camera frame rate. Returns the given size if
+         * it is supported or if the encoder can't be queried.
+         */
+        fun fitEncoderSize(width: Int, height: Int): Pair<Int, Int> {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.LOLLIPOP) {
+                return Pair(width, height)
+            }
+            try {
+                val caps = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                    .firstOrNull { it.isEncoder && it.supportedTypes.any { t -> t.equals(MIME, true) } }
+                    ?.getCapabilitiesForType(MIME)?.videoCapabilities ?: return Pair(width, height)
+                val wAlign = maxOf(2, caps.widthAlignment)
+                val hAlign = maxOf(2, caps.heightAlignment)
+                var w = width
+                var h = height
+                var tries = 0
+                while (tries++ < 60) {
+                    val ok = try {
+                        caps.isSizeSupported(w, h) && caps.areSizeAndRateSupported(w, h, ENCODER_CHECK_FPS)
+                    } catch (e: Exception) {
+                        false
+                    }
+                    if (ok) {
+                        if (w != width || h != height) {
+                            Logger.i(TAG, "encoder can't do ${width}x$height, using ${w}x$h")
+                        }
+                        return Pair(w, h)
+                    }
+                    w = maxOf(wAlign, (w * 0.93f).toInt() / wAlign * wAlign)
+                    h = maxOf(hAlign, (w.toLong() * height / width).toInt() / hAlign * hAlign)
+                    if (w <= wAlign) break
+                }
+            } catch (e: Throwable) {
+                Logger.w(TAG, "can't query the h264 encoder, err = ${e.localizedMessage}")
+            }
+            return Pair(width, height)
+        }
+
+        private const val ENCODER_CHECK_FPS = 15.0
+        private const val MAX_BITRATE = 40_000_000
         private const val TAG = "H264EncodeProcessor"
         private const val MIME = "video/avc"
         private const val FRAME_RATE = 30

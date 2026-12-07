@@ -20,6 +20,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
 import android.opengl.EGLContext
+import android.opengl.GLES20
 import android.os.*
 import android.provider.MediaStore
 import android.view.Surface
@@ -71,8 +72,16 @@ class RenderManager(
     private var mCaptureRender: CaptureRender? = null
     private var mCameraSurfaceTexture: SurfaceTexture? = null
     private var mTransformMatrix: FloatArray = FloatArray(16)
+    // size of the internal pipeline (camera FBO, effects, stills, video): the camera frame size
     private var mWidth: Int = 0
     private var mHeight: Int = 0
+    // size of the window surface the preview is drawn to
+    private var mSurfaceW: Int = 0
+    private var mSurfaceH: Int = 0
+    // requested internal size, 0 = same as the surface (old behaviour)
+    private var mInternalW: Int = 0
+    private var mInternalH: Int = 0
+    private var mMaxTexture: Int = 0
     private var mFBOBufferId: Int = 0
     private var mContext: Context = context
     private var mEffectList = arrayListOf<AbstractEffect>()
@@ -129,12 +138,16 @@ class RenderManager(
             }
             MSG_GL_CHANGED_SIZE -> {
                 (msg.obj as Pair<*, *>).apply {
-                    mWidth = first as Int
-                    mHeight = second as Int
-                    mCameraRender?.setSize(mWidth, mHeight)
-                    mScreenRender?.setSize(mWidth, mHeight)
-                    mCaptureRender?.setSize(mWidth, mHeight)
-                    mCameraSurfaceTexture?.setDefaultBufferSize(mWidth, mHeight)
+                    mSurfaceW = first as Int
+                    mSurfaceH = second as Int
+                    applyRenderSizes()
+                }
+            }
+            MSG_GL_INTERNAL_SIZE -> {
+                (msg.obj as Pair<*, *>).apply {
+                    mInternalW = first as Int
+                    mInternalH = second as Int
+                    applyRenderSizes()
                 }
             }
             MSG_GL_SAVE_IMAGE -> {
@@ -219,6 +232,39 @@ class RenderManager(
             }
         }
         return true
+    }
+
+    /**
+     * The preview is drawn at the surface size, but everything that is saved (stills, video)
+     * comes from the internal pipeline, which runs at the camera frame size so no resolution is
+     * thrown away on the way. Limited to what the GPU accepts as texture size.
+     */
+    private fun applyRenderSizes() {
+        val sw = mSurfaceW
+        val sh = mSurfaceH
+        var iw = if (mInternalW > 0 && mInternalH > 0) mInternalW else sw
+        var ih = if (mInternalW > 0 && mInternalH > 0) mInternalH else sh
+        if (mMaxTexture == 0) {
+            val max = IntArray(1)
+            GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, max, 0)
+            mMaxTexture = if (max[0] > 0) max[0] else 2048
+        }
+        if (iw > mMaxTexture || ih > mMaxTexture) {
+            val k = mMaxTexture.toFloat() / maxOf(iw, ih)
+            iw = maxOf(2, (iw * k).toInt() and 1.inv())
+            ih = maxOf(2, (ih * k).toInt() and 1.inv())
+        }
+        val internalChanged = iw != mWidth || ih != mHeight
+        mWidth = iw
+        mHeight = ih
+        mScreenRender?.setSize(sw, sh)
+        if (internalChanged) {
+            mCameraRender?.setSize(iw, ih)
+            mCaptureRender?.setSize(iw, ih)
+            mEffectList.forEach { it.setSize(iw, ih) }
+            mCameraSurfaceTexture?.setDefaultBufferSize(iw, ih)
+            Logger.i(TAG, "render sizes: surface ${sw}x$sh, internal ${iw}x$ih")
+        }
     }
 
     private fun drawFrame2Capture(fboId: Int) {
@@ -314,6 +360,14 @@ class RenderManager(
      */
     fun setRenderSize(w: Int, h: Int) {
         mRenderHandler?.obtainMessage(MSG_GL_CHANGED_SIZE, Pair(w, h))?.sendToTarget()
+    }
+
+    /**
+     * Set the size of the internal pipeline (what stills and videos are made from),
+     * normally the camera frame size. 0, 0 means the same size as the surface.
+     */
+    fun setInternalSize(w: Int, h: Int) {
+        mRenderHandler?.obtainMessage(MSG_GL_INTERNAL_SIZE, Pair(w, h))?.sendToTarget()
     }
 
     /**
@@ -546,6 +600,7 @@ class RenderManager(
         private const val MSG_GL_SAVE_IMAGE = 0x08
         private const val MSG_GL_ROUTE_ANGLE = 0x09
         private const val MSG_GL_ZOOM = 0x0A
+        private const val MSG_GL_INTERNAL_SIZE = 0x0B
 
         // codec
         private const val MSG_GL_RENDER_CODEC_INIT = 0x11

@@ -352,6 +352,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                         })
                         mRotateType = mCameraRequest!!.defaultRotateType
                         mRenderManager?.setRotateType(mCameraRequest!!.defaultRotateType)
+                        updateInternalRenderSize()
                         // keep the current digital zoom after the preview restarts
                         mRenderManager?.setDigitalZoom(mDigitalZoom)
                         if (mCacheEffectList.isNotEmpty()) {
@@ -431,6 +432,24 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         protected abstract fun closeCameraInternal()
         protected abstract fun captureImageInternal(savePath: String?, callback: ICaptureCallBack)
 
+        /**
+         * Run the GL pipeline at the camera frame size (stills and videos are made from it).
+         * With a 90/270 degree rotation the aspect ratio would not match, so there the pipeline
+         * keeps following the surface size.
+         */
+        protected fun updateInternalRenderSize() {
+            val request = mCameraRequest ?: return
+            val rotated = when (mRotateType) {
+                RotateType.ANGLE_90, RotateType.ANGLE_270 -> true
+                else -> false
+            }
+            if (rotated) {
+                mRenderManager?.setInternalSize(0, 0)
+            } else {
+                mRenderManager?.setInternalSize(request.previewWidth, request.previewHeight)
+            }
+        }
+
         /** True if this camera can give a full resolution still, see [captureFullResImage]. */
         protected open fun supportsFullResStill(): Boolean = false
 
@@ -507,7 +526,14 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
             mContext.resources.configuration.orientation.let { orientation ->
                 orientation == Configuration.ORIENTATION_PORTRAIT
             }.also { isPortrait ->
-                mVideoProcess = H264EncodeProcessor(previewWidth, previewHeight, isNeedGLESRender, isPortrait)
+                // with the GL render the video comes from the camera sized pipeline: use the camera
+                // size, or the biggest size the hardware encoder accepts
+                val size = if (isNeedGLESRender) {
+                    H264EncodeProcessor.fitEncoderSize(previewWidth, previewHeight)
+                } else {
+                    Pair(previewWidth, previewHeight)
+                }
+                mVideoProcess = H264EncodeProcessor(size.first, size.second, isNeedGLESRender, isPortrait)
             }
         }
 
@@ -597,6 +623,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         fun setRotateType(type: RotateType?) {
             mRotateType = type
             mRenderManager?.setRotateType(type)
+            updateInternalRenderSize()
         }
 
         /**
@@ -1057,7 +1084,9 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                 Logger.e(TAG, "start encode failed, input surface is null")
                 return
             }
-            mCameraRequest?.apply {
+            (mVideoProcess as? H264EncodeProcessor)?.also { encoder ->
+                mRenderManager?.startRenderCodec(surface, encoder.getEncodeWidth(), encoder.getEncodeHeight())
+            } ?: mCameraRequest?.apply {
                 mRenderManager?.startRenderCodec(surface, previewWidth, previewHeight)
             }
         }

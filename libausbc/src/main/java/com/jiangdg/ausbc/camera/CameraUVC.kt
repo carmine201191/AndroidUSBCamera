@@ -221,6 +221,8 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         mUvcCamera?.startPreview()
         mUvcCamera?.updateCameraParams()
         isPreviewed = true
+        // the camera may have opened with another size than requested
+        updateInternalRenderSize()
         postStateEvent(ICameraStateCallBack.State.OPENED)
         if (Utils.debugCamera) {
             Logger.i(TAG, " start preview, name = ${device.deviceName}, preview=$previewSize")
