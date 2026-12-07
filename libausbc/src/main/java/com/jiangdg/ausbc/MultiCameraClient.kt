@@ -265,6 +265,8 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         private var mRenderManager: RenderManager?  = null
         @Volatile
         private var mDigitalZoom: DigitalZoomState = DigitalZoomState()
+        @Volatile
+        private var mRotateType: RotateType? = null
         private var mCameraView: Any? = null
         private var mCameraStateCallback: ICameraStateCallBack? = null
         private var mSizeChangedFuture: SettableFuture<Pair<Int, Int>>? = null
@@ -348,6 +350,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                                 openCameraInternal(surfaceTexture)
                             }
                         })
+                        mRotateType = mCameraRequest!!.defaultRotateType
                         mRenderManager?.setRotateType(mCameraRequest!!.defaultRotateType)
                         // keep the current digital zoom after the preview restarts
                         mRenderManager?.setDigitalZoom(mDigitalZoom)
@@ -382,6 +385,18 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                         val path = first as? String
                         val cb = second as ICaptureCallBack
                         if (isNeedGLESRender && !mCameraRequest!!.isCaptureRawImage) {
+                            val plain = (mRotateType == null || mRotateType == RotateType.ANGLE_0)
+                                && mRenderManager?.getCacheEffectList().isNullOrEmpty()
+                            if (plain && supportsFullResStill()) {
+                                // full resolution still from the camera frame, GL (screen size) as fallback
+                                val zoom = mDigitalZoom
+                                mSaveImageExecutor.submit {
+                                    if (!captureFullResImage(path, cb, zoom)) {
+                                        mRenderManager?.saveImage(cb, path)
+                                    }
+                                }
+                                return@apply
+                            }
                             mRenderManager?.saveImage(cb, path)
                             return@apply
                         }
@@ -415,6 +430,21 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         protected abstract fun <T> openCameraInternal(cameraView: T)
         protected abstract fun closeCameraInternal()
         protected abstract fun captureImageInternal(savePath: String?, callback: ICaptureCallBack)
+
+        /** True if this camera can give a full resolution still, see [captureFullResImage]. */
+        protected open fun supportsFullResStill(): Boolean = false
+
+        /**
+         * Save a still at the full resolution of the camera (not the screen size of the GL preview),
+         * cropped to the digital zoom. Runs on the save-image thread.
+         *
+         * @return false if it could not be done, the caller then falls back to the GL still
+         */
+        protected open fun captureFullResImage(
+            savePath: String?,
+            callback: ICaptureCallBack,
+            zoom: DigitalZoomState
+        ): Boolean = false
 
         protected open fun getAudioStrategy(): IAudioStrategy? {
             return when(mCameraRequest?.audioSource) {
@@ -565,6 +595,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          * see [RotateType.ANGLE_90], [RotateType.ANGLE_270],...etc.
          */
         fun setRotateType(type: RotateType?) {
+            mRotateType = type
             mRenderManager?.setRotateType(type)
         }
 

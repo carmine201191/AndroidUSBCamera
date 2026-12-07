@@ -70,6 +70,9 @@ UVCPreview::UVCPreview(uvc_device_handle_t *devh)
 	previewFormat(WINDOW_FORMAT_RGBA_8888),
 	mScaleDenom(1),
 	mFastMjpeg(false),
+	mSnapshotRequested(false),
+	mSnapshotData(NULL),
+	mSnapshotSize(0),
 	mIsRunning(false),
 	mIsCapturing(false),
 	captureQueu(NULL),
@@ -87,6 +90,8 @@ UVCPreview::UVCPreview(uvc_device_handle_t *devh)
 	pthread_mutex_init(&capture_mutex, NULL);
 
 	pthread_mutex_init(&pool_mutex, NULL);
+	pthread_mutex_init(&snapshot_mutex, NULL);
+	pthread_cond_init(&snapshot_sync, NULL);
 	EXIT();
 }
 
@@ -111,7 +116,71 @@ UVCPreview::~UVCPreview() {
 	// 释放 capture_clock_aatr
     // pthread_condattr_destroy(&capture_clock_attr);
 	pthread_mutex_destroy(&pool_mutex);
+	pthread_mutex_lock(&snapshot_mutex);
+	if (mSnapshotData) {
+		free(mSnapshotData);
+		mSnapshotData = NULL;
+	}
+	pthread_mutex_unlock(&snapshot_mutex);
+	pthread_mutex_destroy(&snapshot_mutex);
+	pthread_cond_destroy(&snapshot_sync);
 	EXIT();
+}
+
+/**
+ * called from the preview thread with a raw MJPEG frame: if a still was requested,
+ * keep a copy of the compressed frame (a few MB at most, no decoding involved)
+ */
+void UVCPreview::offerSnapshot(uvc_frame_t *frame) {
+	if (!frame || !frame->data) return;
+	size_t bytes = frame->actual_bytes ? frame->actual_bytes : frame->data_bytes;
+	if (bytes > frame->data_bytes) bytes = frame->data_bytes;
+	pthread_mutex_lock(&snapshot_mutex);
+	if (mSnapshotRequested && !mSnapshotData && bytes > 4) {
+		uint8_t *buf = (uint8_t *)malloc(bytes);
+		if (buf) {
+			memcpy(buf, frame->data, bytes);
+			mSnapshotData = buf;
+			mSnapshotSize = bytes;
+			mSnapshotRequested = false;
+			pthread_cond_broadcast(&snapshot_sync);
+		}
+	}
+	pthread_mutex_unlock(&snapshot_mutex);
+}
+
+int UVCPreview::takeSnapshot(uint8_t **data, size_t *size, int timeout_ms) {
+	if (!data || !size || !isRunning() || !frameMode) return -1;	// only MJPEG streams
+	*data = NULL;
+	*size = 0;
+	struct timespec ts;
+	clock_gettime(CLOCK_REALTIME, &ts);
+	ts.tv_sec += timeout_ms / 1000;
+	ts.tv_nsec += (long)(timeout_ms % 1000) * 1000000L;
+	if (ts.tv_nsec >= 1000000000L) {
+		ts.tv_sec++;
+		ts.tv_nsec -= 1000000000L;
+	}
+	int result = -1;
+	pthread_mutex_lock(&snapshot_mutex);
+	if (mSnapshotData) {
+		free(mSnapshotData);
+		mSnapshotData = NULL;
+	}
+	mSnapshotRequested = true;
+	while (!mSnapshotData && isRunning()) {
+		if (pthread_cond_timedwait(&snapshot_sync, &snapshot_mutex, &ts) != 0) break;
+	}
+	mSnapshotRequested = false;
+	if (mSnapshotData) {
+		*data = mSnapshotData;
+		*size = mSnapshotSize;
+		mSnapshotData = NULL;
+		mSnapshotSize = 0;
+		result = 0;
+	}
+	pthread_mutex_unlock(&snapshot_mutex);
+	return result;
 }
 
 /**
@@ -370,6 +439,10 @@ int UVCPreview::stopPreview() {
 	bool b = isRunning();
 	if (LIKELY(b)) {
 		mIsRunning = false;
+		// wake up a pending takeSnapshot()
+		pthread_mutex_lock(&snapshot_mutex);
+		pthread_cond_broadcast(&snapshot_sync);
+		pthread_mutex_unlock(&snapshot_mutex);
         pthread_cond_signal(&preview_sync);
         // jiangdg:fix stopview crash
         // because of capture_thread may null when called do_preview()
@@ -570,6 +643,7 @@ void UVCPreview::do_preview(uvc_stream_ctrl_t *ctrl) {
 			for ( ; LIKELY(isRunning()) ; ) {
 				frame_mjpeg = waitPreviewFrame();
 				if (LIKELY(frame_mjpeg)) {
+					if (UNLIKELY(mSnapshotRequested)) offerSnapshot(frame_mjpeg);
 					frame = get_frame(((frame_mjpeg->width + mScaleDenom - 1) / mScaleDenom)
 						* ((frame_mjpeg->height + mScaleDenom - 1) / mScaleDenom) * PREVIEW_PIXEL_BYTES);
 					result = uvc_mjpeg2rgbx_scaled(frame_mjpeg, frame, mScaleDenom);
@@ -585,6 +659,7 @@ void UVCPreview::do_preview(uvc_stream_ctrl_t *ctrl) {
 			for ( ; LIKELY(isRunning()) ; ) {
 				frame_mjpeg = waitPreviewFrame();
 				if (LIKELY(frame_mjpeg)) {
+					if (UNLIKELY(mSnapshotRequested)) offerSnapshot(frame_mjpeg);
 					frame = get_frame(frame_mjpeg->width * frame_mjpeg->height * 2);
 					result = uvc_mjpeg2yuyv(frame_mjpeg, frame);   // MJPEG => yuyv
 					recycle_frame(frame_mjpeg);

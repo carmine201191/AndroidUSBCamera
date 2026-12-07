@@ -291,6 +291,13 @@ int UVCCamera::stopPreview() {
 	RETURN(0, int);
 }
 
+int UVCCamera::takeSnapshot(uint8_t **data, size_t *size, int timeout_ms) {
+	if (mPreview) {
+		return mPreview->takeSnapshot(data, size, timeout_ms);
+	}
+	return -1;
+}
+
 int UVCCamera::setCaptureDisplay(ANativeWindow *capture_window) {
 	ENTER();
 	int result = EXIT_FAILURE;

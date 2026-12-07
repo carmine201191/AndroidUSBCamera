@@ -289,6 +289,26 @@ static jint nativeSetCaptureDisplay(JNIEnv *env, jobject thiz,
 	RETURN(result, jint);
 }
 
+// full resolution still: raw MJPEG frame of the stream, or null (not MJPEG / timeout)
+static jbyteArray nativeGetSnapshot(JNIEnv *env, jobject thiz,
+	ID_TYPE id_camera, jint timeout_ms) {
+
+	jbyteArray result = NULL;
+	UVCCamera *camera = reinterpret_cast<UVCCamera *>(id_camera);
+	if (LIKELY(camera)) {
+		uint8_t *data = NULL;
+		size_t size = 0;
+		if (camera->takeSnapshot(&data, &size, timeout_ms) == 0 && data) {
+			result = env->NewByteArray((jsize)size);
+			if (result) {
+				env->SetByteArrayRegion(result, 0, (jsize)size, (const jbyte *)data);
+			}
+			free(data);
+		}
+	}
+	return result;
+}
+
 //======================================================================
 // カメラコントロールでサポートしている機能を取得する
 static jlong nativeGetCtrlSupports(JNIEnv *env, jobject thiz,
@@ -2043,6 +2063,7 @@ static JNINativeMethod methods[] = {
 	{ "nativeSetFrameCallback",			"(JLcom/jiangdg/uvc/IFrameCallback;I)I", (void *) nativeSetFrameCallback },
 
 	{ "nativeSetCaptureDisplay",		"(JLandroid/view/Surface;)I", (void *) nativeSetCaptureDisplay },
+	{ "nativeGetSnapshot",				"(JI)[B", (void *) nativeGetSnapshot },
 
 	{ "nativeGetCtrlSupports",			"(J)J", (void *) nativeGetCtrlSupports },
 	{ "nativeGetProcSupports",			"(J)J", (void *) nativeGetProcSupports },

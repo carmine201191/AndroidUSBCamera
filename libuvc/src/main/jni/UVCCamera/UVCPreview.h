@@ -73,6 +73,13 @@ private:
 	// fast MJPEG preview: decode at a reduced size straight to RGBX (no YUYV step, no capture frames)
 	int mScaleDenom;
 	bool mFastMjpeg;
+	// full resolution still: copy of one raw MJPEG frame handed to Java on request
+	volatile bool mSnapshotRequested;
+	pthread_mutex_t snapshot_mutex;
+	pthread_cond_t snapshot_sync;
+	uint8_t *mSnapshotData;
+	size_t mSnapshotSize;
+	void offerSnapshot(uvc_frame_t *frame);
 //
 	volatile bool mIsCapturing;
 	volatile bool mHasCapturing;
@@ -128,6 +135,8 @@ public:
 	int stopPreview();
 	inline const bool isCapturing() const;
 	int setCaptureDisplay(ANativeWindow *capture_window);
+	// returns 0 and a malloc'ed copy of the next raw MJPEG frame (caller must free), or an error
+	int takeSnapshot(uint8_t **data, size_t *size, int timeout_ms);
 };
 
 #endif /* UVCPREVIEW_H_ */

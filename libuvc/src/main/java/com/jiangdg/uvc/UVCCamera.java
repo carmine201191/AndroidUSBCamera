@@ -1117,6 +1117,20 @@ public class UVCCamera {
 	}
 	private static final native int nativeSetCaptureDisplay(final long id_camera, final Surface surface);
 
+	/**
+	 * Raw frame of the camera stream (full resolution MJPEG) for a still picture.
+	 * @param timeoutMs how long to wait for the next frame
+	 * @return the JPEG data as sent by the camera, or null if the stream is not MJPEG, not running
+	 *         or no frame arrived in time. Note that the camera may omit the Huffman tables.
+	 */
+	public synchronized byte[] getSnapshotJpeg(final int timeoutMs) {
+		if (mNativePtr != 0) {
+			return nativeGetSnapshot(mNativePtr, timeoutMs);
+		}
+		return null;
+	}
+	private static final native byte[] nativeGetSnapshot(final long id_camera, final int timeout_ms);
+
 	private static final native long nativeGetCtrlSupports(final long id_camera);
 	private static final native long nativeGetProcSupports(final long id_camera);
 

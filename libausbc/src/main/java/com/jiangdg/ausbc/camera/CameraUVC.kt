@@ -31,7 +31,9 @@ import com.jiangdg.ausbc.callback.ICaptureCallBack
 import com.jiangdg.ausbc.callback.IPreviewDataCallBack
 import com.jiangdg.ausbc.camera.bean.CameraRequest
 import com.jiangdg.ausbc.camera.bean.PreviewSize
+import com.jiangdg.ausbc.render.env.DigitalZoomState
 import com.jiangdg.ausbc.utils.CameraUtils
+import com.jiangdg.ausbc.utils.FullResStill
 import com.jiangdg.ausbc.utils.Logger
 import com.jiangdg.ausbc.utils.MediaUtils
 import com.jiangdg.ausbc.utils.Utils
@@ -295,6 +297,58 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             }
             if (Utils.debugCamera) { Logger.i(TAG, "captureImageInternal save path = $path") }
         }
+    }
+
+    // only an MJPEG stream carries ready-made JPEG frames
+    override fun supportsFullResStill(): Boolean {
+        return isPreviewed && mUvcCamera != null &&
+            mCameraRequest?.previewFormat == CameraRequest.PreviewFormat.FORMAT_MJPEG
+    }
+
+    override fun captureFullResImage(
+        savePath: String?,
+        callback: ICaptureCallBack,
+        zoom: DigitalZoomState
+    ): Boolean {
+        if (! CameraUtils.hasStoragePermission(ctx)) {
+            return false
+        }
+        val raw = try {
+            mUvcCamera?.getSnapshotJpeg(STILL_TIMEOUT_MS)
+        } catch (e: Throwable) {
+            null
+        }
+        val jpeg = FullResStill.prepareJpeg(raw)
+        if (jpeg == null) {
+            Logger.w(TAG, "full resolution still not available, using the preview size")
+            return false
+        }
+        val date = mDateFormat.format(System.currentTimeMillis())
+        val title = savePath ?: "IMG_AUSBC_$date"
+        val displayName = savePath ?: "$title.jpg"
+        val path = savePath ?: "$mCameraDir/$displayName"
+        val size = FullResStill.save(jpeg, zoom, path)
+        if (size == null) {
+            Logger.w(TAG, "full resolution still failed, using the preview size")
+            return false
+        }
+        val location = Utils.getGpsLocation(ctx)
+        val values = ContentValues()
+        values.put(MediaStore.Images.ImageColumns.TITLE, title)
+        values.put(MediaStore.Images.ImageColumns.DISPLAY_NAME, displayName)
+        values.put(MediaStore.Images.ImageColumns.DATA, path)
+        values.put(MediaStore.Images.ImageColumns.DATE_TAKEN, date)
+        values.put(MediaStore.Images.ImageColumns.WIDTH, size[0])
+        values.put(MediaStore.Images.ImageColumns.HEIGHT, size[1])
+        values.put(MediaStore.Images.ImageColumns.LONGITUDE, location?.longitude)
+        values.put(MediaStore.Images.ImageColumns.LATITUDE, location?.latitude)
+        ctx.contentResolver?.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        mMainHandler.post {
+            callback.onBegin()
+            callback.onComplete(path)
+        }
+        Logger.i(TAG, "full resolution still saved, ${size[0]}x${size[1]}, path = $path")
+        return true
     }
 
     /**
@@ -566,5 +620,6 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         private const val TAG = "CameraUVC"
         private const val MIN_FS = 1
         private const val MAX_FPS = 61
+        private const val STILL_TIMEOUT_MS = 2500
     }
 }
