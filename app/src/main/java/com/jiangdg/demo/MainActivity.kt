@@ -44,6 +44,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(viewBinding.root)
 //        replaceDemoFragment(DemoMultiCameraFragment())
         replaceDemoFragment(DemoFragment())
+        CrashReport.showIfCrashed(this)
 //        replaceDemoFragment(GlSurfaceFragment())
     }
 
