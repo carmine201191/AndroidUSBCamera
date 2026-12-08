@@ -274,6 +274,14 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          */
         @Volatile
         var burstShots: Int = 1
+
+        /**
+         * Take stills from a raw (YUYV) frame instead of the MJPEG one of the camera: no
+         * compression by the camera, but slow (the stream is switched for a few seconds).
+         * Used only if the camera declares YUYV at the current size, see [supportsRawStill].
+         */
+        @Volatile
+        var rawStill: Boolean = false
         private var mCameraView: Any? = null
         private var mCameraStateCallback: ICameraStateCallBack? = null
         private var mSizeChangedFuture: SettableFuture<Pair<Int, Int>>? = null
@@ -395,11 +403,20 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                         if (isNeedGLESRender && !mCameraRequest!!.isCaptureRawImage) {
                             val plain = (mRotateType == null || mRotateType == RotateType.ANGLE_0)
                                 && mRenderManager?.getCacheEffectList().isNullOrEmpty()
-                            if (plain && supportsFullResStill()) {
-                                // full resolution still from the camera frame, GL (screen size) as fallback
+                            val raw = plain && rawStill && supportsRawStill()
+                            if (raw || (plain && supportsFullResStill())) {
+                                // best available: raw YUYV, full resolution JPEG of the camera, then the
+                                // screen sized GL picture as fallback
                                 val zoom = mDigitalZoom
                                 mSaveImageExecutor.submit {
-                                    if (!captureFullResImage(path, cb, zoom)) {
+                                    var done = false
+                                    if (raw) {
+                                        done = captureRawStill(path, cb, zoom)
+                                    }
+                                    if (!done && supportsFullResStill()) {
+                                        done = captureFullResImage(path, cb, zoom)
+                                    }
+                                    if (!done) {
                                         mRenderManager?.saveImage(cb, path)
                                     }
                                 }
@@ -456,6 +473,19 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                 mRenderManager?.setInternalSize(request.previewWidth, request.previewHeight)
             }
         }
+
+        /** True if the camera can give a still from a raw YUYV frame at the current size. */
+        protected open fun supportsRawStill(): Boolean = false
+
+        /**
+         * Still from a raw YUYV frame, see [rawStill]. Runs on the save-image thread.
+         * @return false if it could not be done, the caller then tries the next best way
+         */
+        protected open fun captureRawStill(
+            savePath: String?,
+            callback: ICaptureCallBack,
+            zoom: DigitalZoomState
+        ): Boolean = false
 
         /** True if this camera can give a full resolution still, see [captureFullResImage]. */
         protected open fun supportsFullResStill(): Boolean = false

@@ -153,6 +153,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private var mZoomTouchListener: DigitalZoomTouchListener? = null
     private var mBrightnessMin = 0
     private var mBurstShots = 1
+    private var mRawStill = false
     private var mAutoFocusOn = true
 
     private lateinit var mViewBinding: FragmentDemoBinding
@@ -300,6 +301,14 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         }
     }
 
+    private fun updateRawStillLabel() {
+        mViewBinding.rawStillTv.text = if (mRawStill) {
+            "Foto: RAW YUYV senza compressione (lenta)"
+        } else {
+            "Foto: JPEG della camera (veloce)"
+        }
+    }
+
     /**
      * MENU: panel with the zoom, brightness and burst sliders
      */
@@ -309,6 +318,15 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             (getCurrentCamera() as? CameraUVC)?.also {
                 it.setAutoFocus(true)
                 updateAutoFocusLabel(true)
+            }
+        }
+        updateRawStillLabel()
+        mViewBinding.rawStillTv.setOnClickListener {
+            mRawStill = !mRawStill
+            getCurrentCamera()?.rawStill = mRawStill
+            updateRawStillLabel()
+            if (mRawStill) {
+                ToastUtils.show("RAW YUYV: nessuna compressione, ma lenta (anche qualche secondo a foto) e l'anteprima si ferma per un attimo")
             }
         }
         // zoom 1.0x .. 8.0x in steps of 0.1
@@ -489,6 +507,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         updateAutoFocusLabel(true)
         // keep the burst setting after the camera is reopened
         getCurrentCamera()?.burstShots = mBurstShots
+        getCurrentCamera()?.rawStill = mRawStill
         ToastUtils.show("Camera aperta")
     }
 

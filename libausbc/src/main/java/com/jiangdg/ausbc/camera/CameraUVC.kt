@@ -38,11 +38,14 @@ import com.jiangdg.ausbc.utils.FullResStill
 import com.jiangdg.ausbc.utils.Logger
 import com.jiangdg.ausbc.utils.MediaUtils
 import com.jiangdg.ausbc.utils.Utils
+import com.jiangdg.ausbc.utils.YuyvStill
 import com.jiangdg.uvc.IFrameCallback
 import com.jiangdg.uvc.UVCCamera
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** UVC Camera
@@ -422,6 +425,106 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         }
     }
 
+    private val mRawStillBusy = AtomicBoolean(false)
+
+    // the camera has to declare YUYV at the size being used
+    override fun supportsRawStill(): Boolean {
+        val request = mCameraRequest ?: return false
+        if (!isPreviewed || mUvcCamera == null || isRecording()) return false
+        return try {
+            mUvcCamera?.getSupportedSizeList(UVCCamera.FRAME_FORMAT_YUYV)?.any {
+                it.width == request.previewWidth && it.height == request.previewHeight
+            } == true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Still from one raw YUYV frame. The stream is switched to YUYV at the same size for the time
+     * it takes to get a frame (a few seconds: over USB 2.0 the camera sends only a frame or two
+     * per second), then the MJPEG preview is restored.
+     */
+    override fun captureRawStill(
+        savePath: String?,
+        callback: ICaptureCallBack,
+        zoom: DigitalZoomState
+    ): Boolean {
+        val cam = mUvcCamera ?: return false
+        val request = mCameraRequest ?: return false
+        if (!CameraUtils.hasStoragePermission(ctx)) return false
+        if (!mRawStillBusy.compareAndSet(false, true)) {
+            mMainHandler.post { callback.onError("Foto RAW già in corso") }
+            return true
+        }
+        val w = request.previewWidth
+        val h = request.previewHeight
+        val expected = w * h * 2
+        var frame: ByteArray? = null
+        mMainHandler.post { callback.onBegin() }
+        try {
+            val latch = CountDownLatch(1)
+            var count = 0
+            val oneShot = IFrameCallback { buf ->
+                // the first frame after the switch can be partial: take the second good one
+                if (buf != null && frame == null && buf.capacity() >= expected && ++count >= 2) {
+                    buf.position(0)
+                    val data = ByteArray(expected)
+                    buf.get(data)
+                    frame = data
+                    latch.countDown()
+                }
+            }
+            cam.stopPreview()
+            cam.setPreviewSize(w, h, MIN_FS, MAX_FPS, UVCCamera.FRAME_FORMAT_YUYV, UVCCamera.DEFAULT_BANDWIDTH)
+            cam.setFrameCallback(oneShot, UVCCamera.PIXEL_FORMAT_RAW)
+            cam.startPreview()
+            val ok = latch.await(RAW_STILL_TIMEOUT_SEC, TimeUnit.SECONDS)
+            Logger.i(TAG, "raw still: frame received = $ok, frames = $count")
+        } catch (e: Throwable) {
+            Logger.e(TAG, "raw still failed, err = ${e.localizedMessage}", e)
+        } finally {
+            // back to the MJPEG preview, whatever happened
+            try {
+                cam.stopPreview()
+                cam.setFrameCallback(null, 0)
+                cam.setPreviewSize(w, h, MIN_FS, MAX_FPS, UVCCamera.FRAME_FORMAT_MJPEG, UVCCamera.DEFAULT_BANDWIDTH)
+                if (!isNeedGLESRender || request.isRawPreviewData || request.isCaptureRawImage) {
+                    cam.setFrameCallback(frameCallBack, UVCCamera.PIXEL_FORMAT_YUV420SP)
+                }
+                cam.startPreview()
+            } catch (e: Throwable) {
+                Logger.e(TAG, "restoring the preview after the raw still failed, err = ${e.localizedMessage}", e)
+                mMainHandler.post { callback.onError("Anteprima non ripristinata, riapri la camera") }
+            }
+            mRawStillBusy.set(false)
+        }
+        val data = frame
+        if (data == null) {
+            Logger.w(TAG, "no raw frame, using the JPEG of the camera")
+            return false
+        }
+        val date = mDateFormat.format(System.currentTimeMillis())
+        val title = savePath ?: "IMG_AUSBC_RAW_$date"
+        val displayName = savePath ?: "$title.jpg"
+        val path = savePath ?: "$mCameraDir/$displayName"
+        val size = YuyvStill.save(data, w, h, zoom, path) ?: return false
+        val location = Utils.getGpsLocation(ctx)
+        val values = ContentValues()
+        values.put(MediaStore.Images.ImageColumns.TITLE, title)
+        values.put(MediaStore.Images.ImageColumns.DISPLAY_NAME, displayName)
+        values.put(MediaStore.Images.ImageColumns.DATA, path)
+        values.put(MediaStore.Images.ImageColumns.DATE_TAKEN, date)
+        values.put(MediaStore.Images.ImageColumns.WIDTH, size[0])
+        values.put(MediaStore.Images.ImageColumns.HEIGHT, size[1])
+        values.put(MediaStore.Images.ImageColumns.LONGITUDE, location?.longitude)
+        values.put(MediaStore.Images.ImageColumns.LATITUDE, location?.latitude)
+        ctx.contentResolver?.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        mMainHandler.post { callback.onComplete(path) }
+        Logger.i(TAG, "raw still saved, ${size[0]}x${size[1]}, path = $path")
+        return true
+    }
+
     // only an MJPEG stream carries ready-made JPEG frames
     override fun supportsFullResStill(): Boolean {
         return isPreviewed && mUvcCamera != null &&
@@ -770,6 +873,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         private const val MAX_FPS = 61
         private const val STILL_TIMEOUT_MS = 2500
         private const val MAX_BURST = 10
+        private const val RAW_STILL_TIMEOUT_SEC = 20L
         private const val FOCUS_SETTLE_MS = 220L
         private const val FOCUS_FRAME_TIMEOUT_MS = 1500
     }
