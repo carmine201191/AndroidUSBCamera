@@ -54,11 +54,6 @@ class MainActivity : AppCompatActivity() {
         mWakeLock = Utils.wakeLock(this)
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        if (isFinishing) CrashReport.setRunning(this, false)
-    }
-
     override fun onStop() {
         super.onStop()
         mWakeLock?.apply {
@@ -119,6 +114,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (isFinishing) CrashReport.setRunning(this, false)
         immersionBar= null
     }
 
