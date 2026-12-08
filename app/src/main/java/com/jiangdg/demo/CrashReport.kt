@@ -34,11 +34,34 @@ object CrashReport {
         return wasRunning
     }
 
+    private const val KEY_EXC = "last_exception"
+
+    /** Keep the stack trace of an uncaught exception where the next start can show it. */
+    fun install(context: Context) {
+        val app = context.applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            try {
+                val text = "Thread: ${t.name}\n" + android.util.Log.getStackTraceString(e)
+                app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_EXC, text.take(6000)).commit()
+            } catch (ignored: Throwable) {
+            }
+            previous?.uncaughtException(t, e)
+        }
+    }
+
     private val MARKERS = listOf("FATAL EXCEPTION", "Fatal signal", "SIGSEGV", "SIGABRT", "backtrace:")
 
     fun showIfCrashed(activity: Activity, wasRunning: Boolean) {
         val prefs0 = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val action = prefs0.getString(KEY_ACTION, "") ?: ""
+        val exc = prefs0.getString(KEY_EXC, "") ?: ""
+        if (exc.isNotEmpty()) {
+            prefs0.edit().putString(KEY_EXC, "").commit()
+            showReport(activity, "Errore che ha chiuso l'app", (if (action.isNotEmpty()) "Operazione: $action\n\n" else "") + exc)
+            return
+        }
         if (wasRunning && action.isNotEmpty()) {
             prefs0.edit().putString(KEY_ACTION, "").commit()
             AlertDialog.Builder(activity)
@@ -67,25 +90,27 @@ object CrashReport {
             val id = report.hashCode().toString()
             if (prefs.getString(KEY_LAST, null) == id) return@Thread
             prefs.edit().putString(KEY_LAST, id).apply()
-            activity.runOnUiThread {
-                if (activity.isFinishing) return@runOnUiThread
-                val tv = TextView(activity).apply {
-                    text = report
-                    textSize = 10f
-                    setTextIsSelectable(true)
-                    setPadding(24, 16, 24, 16)
-                }
-                AlertDialog.Builder(activity)
-                    .setTitle("L'app si è chiusa in modo anomalo")
-                    .setView(ScrollView(activity).apply { addView(tv) })
-                    .setPositiveButton("Copia") { _, _ ->
-                        val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        cm.setPrimaryClip(ClipData.newPlainText("errore", report))
-                        Toast.makeText(activity, "Copiato", Toast.LENGTH_SHORT).show()
-                    }
-                    .setNegativeButton("Chiudi", null)
-                    .show()
-            }
+            activity.runOnUiThread { showReport(activity, "L'app si è chiusa in modo anomalo", report) }
         }.start()
+    }
+
+    private fun showReport(activity: Activity, title: String, report: String) {
+        if (activity.isFinishing) return
+        val tv = TextView(activity).apply {
+            text = report
+            textSize = 10f
+            setTextIsSelectable(true)
+            setPadding(24, 16, 24, 16)
+        }
+        AlertDialog.Builder(activity)
+            .setTitle(title)
+            .setView(ScrollView(activity).apply { addView(tv) })
+            .setPositiveButton("Copia") { _, _ ->
+                val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("errore", report))
+                Toast.makeText(activity, "Copiato", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Chiudi", null)
+            .show()
     }
 }

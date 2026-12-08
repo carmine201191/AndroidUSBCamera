@@ -484,7 +484,12 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     private fun handleCameraOpened() {
-        context?.let { CrashReport.note(it, "") }
+        // the camera is open: the preview must stay alive for a few seconds before the
+        // operation counts as survived (a crash while rendering has to keep the note)
+        context?.let { CrashReport.note(it, "Anteprima appena aperta (${getCurrentCamera()?.getCameraRequest()?.previewWidth}x${getCurrentCamera()?.getCameraRequest()?.previewHeight}), chiusura durante il rendering") }
+        mViewBinding.root.postDelayed({
+            context?.let { CrashReport.note(it, "") }
+        }, 6000)
         mViewBinding.uvcLogoIv.visibility = View.GONE
         mViewBinding.frameRateTv.visibility = View.VISIBLE
         // align gestures and indicator with the zoom kept by the camera

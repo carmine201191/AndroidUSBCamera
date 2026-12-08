@@ -37,5 +37,7 @@ class DemoApplication: BaseApplication() {
         // init bugly library
         CrashReport.initCrashReport(this, "9baa0e3fac", true)
         MMKVUtils.init(this)
+        // after bugly, so that it is chained and not replaced
+        com.jiangdg.demo.CrashReport.install(this)
     }
 }
