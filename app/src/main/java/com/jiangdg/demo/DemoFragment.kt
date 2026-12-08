@@ -98,7 +98,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             CameraEffect.NONE_FILTER,
             CameraEffect(
                 EffectBlackWhite.ID,
-                "BlackWhite",
+                "Bianco e nero",
                 CameraEffect.CLASSIFY_ID_FILTER,
                 effect = EffectBlackWhite(requireActivity()),
                 coverResId = R.mipmap.filter0
@@ -113,7 +113,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             ),
             CameraEffect(
                 EffectSoul.ID,
-                "Soul",
+                "Fantasma",
                 CameraEffect.CLASSIFY_ID_ANIMATION,
                 effect = EffectSoul(requireActivity()),
                 coverResId = R.mipmap.filter1
@@ -181,19 +181,19 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private fun showCameraInfo() {
         val info = (getCurrentCamera() as? CameraUVC)?.getCameraInfo()
         if (info.isNullOrEmpty()) {
-            ToastUtils.show("Open the camera first")
+            ToastUtils.show("Apri prima la camera")
             return
         }
         MaterialDialog(requireContext()).show {
-            title(text = "Camera info")
+            title(text = "Info camera")
             message(text = info)
-            positiveButton(text = "Copy") {
+            positiveButton(text = "Copia") {
                 val cm = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                         as android.content.ClipboardManager
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("camera info", info))
-                ToastUtils.show("Copied")
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("info camera", info))
+                ToastUtils.show("Copiato")
             }
-            negativeButton(text = "Close")
+            negativeButton(text = "Chiudi")
         }
     }
 
@@ -219,9 +219,9 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         updateScaleModeIcon(next)
         ToastUtils.show(
             if (next == AspectRatioTextureView.ScaleMode.FILL) {
-                "FILL: the video covers the whole screen"
+                "FILL: il video riempie tutto lo schermo"
             } else {
-                "FIT: the whole video is visible"
+                "FIT: il video è visibile per intero"
             }
         )
     }
@@ -294,9 +294,9 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private fun updateAutoFocusLabel(autoFocusOn: Boolean) {
         mAutoFocusOn = autoFocusOn
         mViewBinding.autoFocusTv.text = if (autoFocusOn) {
-            "Autofocus: ON (tap the picture to focus on a point)"
+            "Autofocus: attivo (tocca l'immagine per mettere a fuoco un punto)"
         } else {
-            "Autofocus: OFF, focus locked (tap here for autofocus)"
+            "Autofocus: spento, fuoco bloccato (tocca qui per l'autofocus)"
         }
     }
 
@@ -326,7 +326,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 if (!fromUser) return
                 val value = progress + mBrightnessMin
                 (getCurrentCamera() as? CameraUVC)?.setBrightness(value)
-                mViewBinding.brightnessLabelTv.text = "Brightness $value"
+                mViewBinding.brightnessLabelTv.text = "Luminosità $value"
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -347,9 +347,9 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
 
     private fun updateBurstLabel() {
         mViewBinding.burstLabelTv.text = if (mBurstShots <= 1) {
-            "Burst: off"
+            "Scatto multiplo: no"
         } else {
-            "Burst: $mBurstShots shots, keeps the sharpest"
+            "Scatto multiplo: $mBurstShots foto, tiene la più nitida"
         }
     }
 
@@ -370,7 +370,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     override fun initData() {
         super.initData()
         EventBus.with<Int>(BusKey.KEY_FRAME_RATE).observe(this, {
-            mViewBinding.frameRateTv.text = "frame rate:  $it fps"
+            mViewBinding.frameRateTv.text = "Frame rate:  $it fps"
         })
 
         EventBus.with<Boolean>(BusKey.KEY_RENDER_READY).observe(this, { ready ->
@@ -452,7 +452,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private fun handleCameraError(msg: String?) {
         mViewBinding.uvcLogoIv.visibility = View.VISIBLE
         mViewBinding.frameRateTv.visibility = View.GONE
-        ToastUtils.show("camera opened error: $msg")
+        ToastUtils.show("Errore di apertura della camera: $msg")
     }
 
     private fun handleCameraClosed() {
@@ -463,7 +463,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mZoomTouchListener?.restore(it)
             updateZoomIndicator(it)
         }
-        ToastUtils.show("camera closed success")
+        ToastUtils.show("Camera chiusa")
     }
 
     private fun handleCameraOpened() {
@@ -483,13 +483,13 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mViewBinding.brightnessSb.max = (max - min).coerceAtLeast(1)
             val cur = cam.getBrightness() ?: min
             mViewBinding.brightnessSb.progress = (cur - min).coerceIn(0, mViewBinding.brightnessSb.max)
-            mViewBinding.brightnessLabelTv.text = "Brightness $cur"
+            mViewBinding.brightnessLabelTv.text = "Luminosità $cur"
         }
         // the camera starts in autofocus
         updateAutoFocusLabel(true)
         // keep the burst setting after the camera is reopened
         getCurrentCamera()?.burstShots = mBurstShots
-        ToastUtils.show("camera opened success")
+        ToastUtils.show("Camera aperta")
     }
 
     private fun switchLayoutClick() {
@@ -554,7 +554,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
 
     override fun onViewClick(mode: CaptureMediaView.CaptureMode?) {
         if (! isCameraOpened()) {
-            ToastUtils.show("camera not worked!")
+            ToastUtils.show("Camera non attiva!")
             return
         }
         when (mode) {
@@ -588,7 +588,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             }
 
             override fun onError(error: String?) {
-                ToastUtils.show(error ?: "未知异常")
+                ToastUtils.show(error ?: "Errore sconosciuto")
                 isCapturingVideoOrAudio = false
                 mViewBinding.captureBtn.setCaptureVideoState(CaptureMediaView.CaptureVideoState.UNDO)
                 stopMediaTimer()
@@ -603,7 +603,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 mViewBinding.lensFacingBtn1.visibility = View.VISIBLE
                 mViewBinding.recTimerLayout.visibility = View.GONE
                 stopMediaTimer()
-                ToastUtils.show(path ?: "error")
+                ToastUtils.show(path ?: "errore")
             }
 
         })
@@ -627,7 +627,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             }
 
             override fun onError(error: String?) {
-                ToastUtils.show(error ?: "未知异常")
+                ToastUtils.show(error ?: "Errore sconosciuto")
                 isCapturingVideoOrAudio = false
                 mViewBinding.captureBtn.setCaptureVideoState(CaptureMediaView.CaptureVideoState.UNDO)
                 stopMediaTimer()
@@ -658,7 +658,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             }
 
             override fun onError(error: String?) {
-                ToastUtils.show(error ?: "未知异常")
+                ToastUtils.show(error ?: "Errore sconosciuto")
                 mViewBinding.albumPreviewIv.cancelAnimation()
                 mViewBinding.albumPreviewIv.setNewImageFlag(false)
             }
@@ -677,7 +677,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
 
     override fun onClick(v: View?) {
 //        if (! isCameraOpened()) {
-//            ToastUtils.show("camera not worked!")
+//            ToastUtils.show("Camera non attiva!")
 //            return
 //        }
         clickAnimation(v!!, object : AnimatorListenerAdapter() {
@@ -728,7 +728,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     @SuppressLint("CheckResult")
     private fun showUsbDevicesDialog(usbDeviceList: MutableList<UsbDevice>?, curDevice: UsbDevice?) {
         if (usbDeviceList.isNullOrEmpty()) {
-            ToastUtils.show("Get usb device failed")
+            ToastUtils.show("Impossibile leggere i dispositivi USB")
             return
         }
         val list = arrayListOf<String>()
@@ -751,6 +751,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             list.add(devName)
         }
         MaterialDialog(requireContext()).show {
+            title(text = "Dispositivo USB")
             listItemsSingleChoice(
                 items = list,
                 initialSelection = selectedIndex
@@ -769,7 +770,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 override fun onEffectClick(effect: CameraEffect) {
                     mEffectDataList.find {it.id == effect.id}.also {
                         if (it == null) {
-                            ToastUtils.show("set effect failed!")
+                            ToastUtils.show("Impossibile applicare l'effetto")
                             return@also
                         }
                         updateRenderEffect(it.classifyId, it.effect)
@@ -793,7 +794,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         mMoreMenu?.dismiss()
         getAllPreviewSizes().let { previewSizes ->
             if (previewSizes.isNullOrEmpty()) {
-                ToastUtils.show("Get camera preview size failed")
+                ToastUtils.show("Impossibile leggere le risoluzioni della camera")
                 return
             }
             val list = arrayListOf<String>()
@@ -809,6 +810,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 list.add("$w x $h")
             }
             MaterialDialog(requireContext()).show {
+                title(text = "Risoluzione")
                 listItemsSingleChoice(
                     items = list,
                     initialSelection = selectedIndex
@@ -863,7 +865,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 startActivity(this)
             }
         } catch (e: Exception) {
-            ToastUtils.show("open error: ${e.localizedMessage}")
+            ToastUtils.show("Errore di apertura: ${e.localizedMessage}")
         }
     }
 

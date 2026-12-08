@@ -123,7 +123,7 @@ class Camera1Strategy(ctx: Context) : ICameraStrategy(ctx), Camera.PreviewCallba
         }
         if (! hasCameraPermission() || !hasStoragePermission()) {
             mMainHandler.post {
-                mCaptureDataCb?.onError("Have no storage or camera permission.")
+                mCaptureDataCb?.onError("Mancano i permessi di archiviazione o camera.")
             }
             Logger.i(TAG, "takePictureInternal failed, has no storage/camera permission.")
             return
@@ -187,7 +187,7 @@ class Camera1Strategy(ctx: Context) : ICameraStrategy(ctx), Camera.PreviewCallba
         getRequest()?.let { request->
             if (! hasCameraPermission()) {
                 Logger.i(TAG, "openCamera failed, has no camera permission.")
-                postCameraStatus(CameraStatus(CameraStatus.ERROR, "no permission"))
+                postCameraStatus(CameraStatus(CameraStatus.ERROR, "Permesso mancante"))
                 return
             }
             stopPreviewInternal()
@@ -251,7 +251,7 @@ class Camera1Strategy(ctx: Context) : ICameraStrategy(ctx), Camera.PreviewCallba
         val st = getSurfaceTexture()
         val holder = getSurfaceHolder()
         if (st == null && holder == null) {
-            postCameraStatus(CameraStatus(CameraStatus.ERROR, "surface is null"))
+            postCameraStatus(CameraStatus(CameraStatus.ERROR, "Superficie non disponibile"))
             Logger.e(TAG, "realStartPreview failed, SurfaceTexture or SurfaceHolder cannot be null.")
             return
         }

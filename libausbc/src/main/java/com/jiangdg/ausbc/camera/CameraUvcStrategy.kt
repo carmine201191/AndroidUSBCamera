@@ -185,7 +185,7 @@ class CameraUvcStrategy(ctx: Context) : ICameraStrategy(ctx) {
             val st = getSurfaceTexture()
             val holder = getSurfaceHolder()
             if (st == null && holder == null) {
-                postCameraStatus(CameraStatus(CameraStatus.ERROR, "surface is null"))
+                postCameraStatus(CameraStatus(CameraStatus.ERROR, "Superficie non disponibile"))
                 Logger.e(TAG, " SurfaceTexture or SurfaceHolder cannot be null.")
                 return null
             }
@@ -236,7 +236,7 @@ class CameraUvcStrategy(ctx: Context) : ICameraStrategy(ctx) {
     override fun captureImageInternal(savePath: String?) {
         if (!hasCameraPermission() || !hasStoragePermission()) {
             mMainHandler.post {
-                mCaptureDataCb?.onError("Have no storage or camera permission.")
+                mCaptureDataCb?.onError("Mancano i permessi di archiviazione o camera.")
             }
             Logger.i(TAG, "captureImageInternal failed, has no storage/camera permission.")
             return
@@ -248,7 +248,7 @@ class CameraUvcStrategy(ctx: Context) : ICameraStrategy(ctx) {
             val data = mNV21DataQueue.pollFirst(CAPTURE_TIMES_OUT_SEC, TimeUnit.SECONDS)
             if (data == null || getRequest() == null) {
                 mMainHandler.post {
-                    mCaptureDataCb?.onError("Times out or camera request is null")
+                    mCaptureDataCb?.onError("Tempo scaduto o richiesta camera nulla")
                 }
                 Logger.i(TAG, "captureImageInternal failed, times out.")
                 return@submit
@@ -272,9 +272,9 @@ class CameraUvcStrategy(ctx: Context) : ICameraStrategy(ctx) {
                     file.delete()
                 }
                 mMainHandler.post {
-                    mCaptureDataCb?.onError("save yuv to jpeg failed.")
+                    mCaptureDataCb?.onError("Salvataggio della foto non riuscito.")
                 }
-                Logger.w(TAG, "save yuv to jpeg failed.")
+                Logger.w(TAG, "Salvataggio della foto non riuscito.")
                 return@submit
             }
             val values = ContentValues()

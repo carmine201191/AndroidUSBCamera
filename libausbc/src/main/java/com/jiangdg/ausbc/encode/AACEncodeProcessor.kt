@@ -150,7 +150,7 @@ class AACEncodeProcessor(strategy: IAudioStrategy? = null) : AbstractProcessor(f
                 mCountDownLatch = CountDownLatch(1)
                 initAudioRecord()
                 if (mCountDownLatch?.await(3, TimeUnit.SECONDS) == false) {
-                    callBack?.onError("times out, init audio failed")
+                    callBack?.onError("Tempo scaduto, avvio audio non riuscito")
                     return@submit
                 }
                 initAudioTrack()
@@ -180,7 +180,7 @@ class AACEncodeProcessor(strategy: IAudioStrategy? = null) : AbstractProcessor(f
                 }
             } catch (e: Exception) {
                 mMainHandler.post {
-                    callBack?.onError(e.localizedMessage?: "unknown exception")
+                    callBack?.onError(e.localizedMessage?: "Errore sconosciuto")
                 }
                 Logger.e(TAG, "start/stop play mic failed, err = ${e.localizedMessage}", e)
             }
@@ -206,14 +206,14 @@ class AACEncodeProcessor(strategy: IAudioStrategy? = null) : AbstractProcessor(f
             try {
                 if (audioPath.isNullOrEmpty()) {
                     mMainHandler.post {
-                        callBack.onError("save path($audioPath) invalid")
+                        callBack.onError("Percorso di salvataggio non valido ($audioPath)")
                     }
                     return@submit
                 }
                 mCountDownLatch = CountDownLatch(1)
                 initAudioRecord()
                 if (mCountDownLatch?.await(3, TimeUnit.SECONDS) == false) {
-                    callBack.onError("times out, init audio failed")
+                    callBack.onError("Tempo scaduto, avvio audio non riuscito")
                     return@submit
                 }
                 val file = File(audioPath)
@@ -248,7 +248,7 @@ class AACEncodeProcessor(strategy: IAudioStrategy? = null) : AbstractProcessor(f
                 }
             } catch (e: Exception) {
                 mMainHandler.post {
-                    callBack.onError(e.localizedMessage?: "unknown exception")
+                    callBack.onError(e.localizedMessage?: "Errore sconosciuto")
                 }
                 Logger.e(TAG, "start/stop record mp3 failed, err = ${e.localizedMessage}", e)
             } finally {
@@ -265,7 +265,7 @@ class AACEncodeProcessor(strategy: IAudioStrategy? = null) : AbstractProcessor(f
                     }
                 } catch (e: Exception) {
                     mMainHandler.post {
-                        callBack.onError(e.localizedMessage?: "unknown exception")
+                        callBack.onError(e.localizedMessage?: "Errore sconosciuto")
                     }
                     Logger.e(TAG, "stop record mp3 failed, err = ${e.localizedMessage}", e)
                 }

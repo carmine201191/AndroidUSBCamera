@@ -55,6 +55,6 @@ data class CameraEffect(
         const val CLASSIFY_ID_ANIMATION = 2
         const val ID_NONE_FILTER = -1
         const val ID_NONE_ANIMATION = -2
-        private const val NAME_NONE = "None"
+        private const val NAME_NONE = "Nessuno"
     }
 }

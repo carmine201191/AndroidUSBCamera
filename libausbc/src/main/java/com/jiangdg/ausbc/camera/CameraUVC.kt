@@ -114,13 +114,13 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
     override fun <T> openCameraInternal(cameraView: T) {
         if (Utils.isTargetSdkOverP(ctx) && !CameraUtils.hasCameraPermission(ctx)) {
             closeCamera()
-            postStateEvent(ICameraStateCallBack.State.ERROR, "Has no CAMERA permission.")
+            postStateEvent(ICameraStateCallBack.State.ERROR, "Manca il permesso per la camera.")
             Logger.e(TAG,"open camera failed, need Manifest.permission.CAMERA permission when targetSdk>=28")
             return
         }
         if (mCtrlBlock == null) {
             closeCamera()
-            postStateEvent(ICameraStateCallBack.State.ERROR, "Usb control block can not be null ")
+            postStateEvent(ICameraStateCallBack.State.ERROR, "Blocco di controllo USB non disponibile")
             return
         }
         // 1. create a UVCCamera
@@ -131,7 +131,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             }
         } catch (e: Exception) {
             closeCamera()
-            postStateEvent(ICameraStateCallBack.State.ERROR, "open camera failed ${e.localizedMessage}")
+            postStateEvent(ICameraStateCallBack.State.ERROR, "Apertura della camera non riuscita: ${e.localizedMessage}")
             Logger.e(TAG, "open camera failed.", e)
         }
 
@@ -149,7 +149,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             Logger.i(TAG, "getSuitableSize: $previewSize")
             if (! isPreviewSizeSupported(previewSize)) {
                 closeCamera()
-                postStateEvent(ICameraStateCallBack.State.ERROR, "unsupported preview size")
+                postStateEvent(ICameraStateCallBack.State.ERROR, "Risoluzione non supportata")
                 Logger.e(TAG, "open camera failed, preview size($previewSize) unsupported-> ${mUvcCamera?.supportedSizeList}")
                 return
             }
@@ -171,7 +171,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
                     mCameraRequest!!.previewHeight = height
                 }
                 if (! isPreviewSizeSupported(previewSize)) {
-                    postStateEvent(ICameraStateCallBack.State.ERROR, "unsupported preview size")
+                    postStateEvent(ICameraStateCallBack.State.ERROR, "Risoluzione non supportata")
                     closeCamera()
                     Logger.e(TAG, "open camera failed, preview size($previewSize) unsupported-> ${mUvcCamera?.supportedSizeList}")
                     return
@@ -191,7 +191,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
                 )
             } catch (e: Exception) {
                 closeCamera()
-                postStateEvent(ICameraStateCallBack.State.ERROR, "err: ${e.localizedMessage}")
+                postStateEvent(ICameraStateCallBack.State.ERROR, "Errore: ${e.localizedMessage}")
                 Logger.e(TAG, " setPreviewSize failed, even using yuv format", e)
                 return
             }
@@ -247,14 +247,14 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         mSaveImageExecutor.submit {
             if (! CameraUtils.hasStoragePermission(ctx)) {
                 mMainHandler.post {
-                    callback.onError("have no storage permission")
+                    callback.onError("Manca il permesso per l'archiviazione")
                 }
                 Logger.e(TAG,"open camera failed, have no storage permission")
                 return@submit
             }
             if (! isPreviewed) {
                 mMainHandler.post {
-                    callback.onError("camera not previewing")
+                    callback.onError("La camera non è in anteprima")
                 }
                 Logger.i(TAG, "captureImageInternal failed, camera not previewing")
                 return@submit
@@ -262,7 +262,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             val data = mNV21DataQueue.pollFirst(CAPTURE_TIMES_OUT_SEC, TimeUnit.SECONDS)
             if (data == null) {
                 mMainHandler.post {
-                    callback.onError("Times out")
+                    callback.onError("Tempo scaduto")
                 }
                 Logger.i(TAG, "captureImageInternal failed, times out.")
                 return@submit
@@ -284,9 +284,9 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
                     file.delete()
                 }
                 mMainHandler.post {
-                    callback.onError("save yuv to jpeg failed.")
+                    callback.onError("Salvataggio della foto non riuscito.")
                 }
-                Logger.w(TAG, "save yuv to jpeg failed.")
+                Logger.w(TAG, "Salvataggio della foto non riuscito.")
                 return@submit
             }
             val values = ContentValues()
@@ -342,7 +342,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         mFocusExecutor.submit {
             val cam = mUvcCamera
             if (cam == null || !isPreviewed) {
-                mMainHandler.post { callback.onFocusDone(false, false, "Camera not ready") }
+                mMainHandler.post { callback.onFocusDone(false, false, "Camera non pronta") }
                 return@submit
             }
             if (!isManualFocusSupported()) {
@@ -355,10 +355,10 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
                         Logger.w(TAG, "restart autofocus failed, err = ${e.localizedMessage}")
                     }
                     mMainHandler.post {
-                        callback.onFocusDone(true, true, "Autofocus restarted (this camera can't focus on a point)")
+                        callback.onFocusDone(true, true, "Autofocus riavviato (questa camera non può mettere a fuoco un punto)")
                     }
                 } else {
-                    mMainHandler.post { callback.onFocusDone(false, false, "This camera has a fixed focus") }
+                    mMainHandler.post { callback.onFocusDone(false, false, "Questa camera ha il fuoco fisso") }
                 }
                 return@submit
             }
@@ -408,16 +408,16 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
                 }
                 if (bestPos < 0 || bestScore <= 0.0 || measured == 0) {
                     cam.setAutoFocus(true)
-                    mMainHandler.post { callback.onFocusDone(false, true, "Focus failed, autofocus on") }
+                    mMainHandler.post { callback.onFocusDone(false, true, "Messa a fuoco non riuscita, autofocus attivo") }
                     return@submit
                 }
                 cam.setFocus(bestPos)
                 Logger.i(TAG, "focus at ($x, $y): position $bestPos, sharpness $bestScore")
-                mMainHandler.post { callback.onFocusDone(true, false, "Focus locked") }
+                mMainHandler.post { callback.onFocusDone(true, false, "Fuoco bloccato") }
             } catch (e: Throwable) {
                 Logger.e(TAG, "focus failed, err = ${e.localizedMessage}", e)
                 try { mUvcCamera?.setAutoFocus(true) } catch (ignore: Throwable) { }
-                mMainHandler.post { callback.onFocusDone(false, true, "Focus failed, autofocus on") }
+                mMainHandler.post { callback.onFocusDone(false, true, "Messa a fuoco non riuscita, autofocus attivo") }
             }
         }
     }

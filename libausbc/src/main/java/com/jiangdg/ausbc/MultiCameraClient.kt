@@ -351,7 +351,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                             override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture?) {
                                 if (surfaceTexture == null) {
                                     closeCamera()
-                                    postStateEvent(ICameraStateCallBack.State.ERROR, "create camera surface failed")
+                                    postStateEvent(ICameraStateCallBack.State.ERROR, "Creazione della superficie della camera non riuscita")
                                     return
                                 }
                                 openCameraInternal(surfaceTexture)
@@ -579,11 +579,11 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          */
         fun captureAudioStart(callBack: ICaptureCallBack, mp3Path: String?=null) {
             if (! CameraUtils.hasAudioPermission(mContext)) {
-                callBack.onError("Has no audio permission")
+                callBack.onError("Manca il permesso per il microfono")
                 return
             }
             if (! CameraUtils.hasStoragePermission(mContext)) {
-                callBack.onError("Has no storage permission")
+                callBack.onError("Manca il permesso per l'archiviazione")
                 return
             }
             val path = if (mp3Path.isNullOrEmpty()) {
@@ -608,7 +608,7 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          */
         fun startPlayMic(callBack: IPlayCallBack?) {
             if (! CameraUtils.hasAudioPermission(mContext)) {
-                callBack?.onError("Has no audio permission")
+                callBack?.onError("Manca il permesso per il microfono")
                 return
             }
             (mAudioProcess as? AACEncodeProcessor)?.playAudioStart(callBack)

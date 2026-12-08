@@ -127,7 +127,7 @@ class Camera2Strategy(ctx: Context) : ICameraStrategy(ctx) {
     override fun captureImageInternal(savePath: String?) {
         if (! hasCameraPermission() || !hasStoragePermission()) {
             mMainHandler.post {
-                mCaptureDataCb?.onError("Have no storage or camera permission.")
+                mCaptureDataCb?.onError("Mancano i permessi di archiviazione o camera.")
             }
             Logger.i(TAG, "takePictureInternal failed, has no storage/camera permission.")
             return
@@ -138,7 +138,7 @@ class Camera2Strategy(ctx: Context) : ICameraStrategy(ctx) {
         val jpegSurface = mJpegDataSurface
         if (cameraSession == null || characteristics==null || captureBuilder==null || jpegSurface == null) {
             mMainHandler.post {
-                mCaptureDataCb?.onError("camera2 init failed.")
+                mCaptureDataCb?.onError("Avvio camera2 non riuscito.")
             }
             Logger.e(TAG, "takePictureInternal failed, camera init error.")
             return
@@ -350,7 +350,7 @@ class Camera2Strategy(ctx: Context) : ICameraStrategy(ctx) {
         if (cameraDevice==null || cameraSession == null) {
             Logger.e(TAG, "realStartPreview failed, camera init failed.")
             stopPreviewInternal()
-            postCameraStatus(CameraStatus(CameraStatus.ERROR, "camera init failed"))
+            postCameraStatus(CameraStatus(CameraStatus.ERROR, "Avvio della camera non riuscito"))
             return
         }
         val previewSurface = mPreviewSurface!!
@@ -373,7 +373,7 @@ class Camera2Strategy(ctx: Context) : ICameraStrategy(ctx) {
         }.also { captureRequest->
             if (captureRequest == null) {
                 Logger.e(TAG, "realStartPreview failed, captureRequest is null.")
-                postCameraStatus(CameraStatus(CameraStatus.ERROR, "capture request is null"))
+                postCameraStatus(CameraStatus(CameraStatus.ERROR, "Richiesta di scatto nulla"))
                 return
             }
             cameraSession.setRepeatingRequest(captureRequest, null, getCameraHandler())
@@ -590,7 +590,7 @@ class Camera2Strategy(ctx: Context) : ICameraStrategy(ctx) {
                 } catch (e: Exception) {
                     Logger.e(TAG, "times out.", e)
                     mMainHandler.post {
-                        mCaptureDataCb?.onError("set path failed, save auto ")
+                        mCaptureDataCb?.onError("Percorso non valido, salvataggio automatico")
                     }
                 }
                 val date = mDateFormat.format(System.currentTimeMillis())

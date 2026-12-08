@@ -162,7 +162,7 @@
             android:drawableBottom="@drawable/camera_bottom_dot_transparent"
             android:drawablePadding="1dp"
             android:gravity="center"
-            android:text="photo"
+            android:text="foto"
             android:textColor="@color/white"
             android:textSize="14sp"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -321,7 +321,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Brightness"
+            android:text="Luminosità"
             android:textColor="@color/white"
             android:textSize="15sp" />
 
@@ -337,7 +337,7 @@
             android:layout_marginTop="10dp"
             android:paddingTop="4dp"
             android:paddingBottom="4dp"
-            android:text="Autofocus: ON"
+            android:text="Autofocus: attivo"
             android:textColor="@color/white"
             android:textSize="15sp" />
 
@@ -346,7 +346,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Burst: off"
+            android:text="Scatto multiplo: no"
             android:textColor="@color/white"
             android:textSize="15sp" />
 

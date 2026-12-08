@@ -75,7 +75,7 @@ object CrashUtils : Thread.UncaughtExceptionHandler {
         saveErrorInfo(ex).apply {
             Thread {
                 Looper.prepare()
-                ToastUtils.show("App crash, saved path ${this?.path}")
+                ToastUtils.show("L'app si è chiusa per un errore, log salvato in ${this?.path}")
                 Looper.loop()
             }.start()
             uploadErrorInfo(this)

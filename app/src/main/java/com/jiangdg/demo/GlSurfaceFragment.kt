@@ -56,7 +56,7 @@ class GlSurfaceFragment: BaseFragment() {
         mViewBinding.glSurfaceView.setOnSurfaceLifecycleListener(object : AspectRatioGLSurfaceView.OnSurfaceLifecycleListener {
             override fun onSurfaceCreated(surface: SurfaceTexture?) {
                 if (surface == null) {
-                    ToastUtils.show("预览失败，SurfaceTexture=null")
+                    ToastUtils.show("Anteprima non riuscita, SurfaceTexture=null")
                     return
                 }
                 lifecycleScope.launch(Dispatchers.IO) {
