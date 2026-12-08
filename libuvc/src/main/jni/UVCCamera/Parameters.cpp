@@ -377,6 +377,32 @@ char *UVCDiags::getSupportedSize(const uvc_device_handle_t *deviceHandle) {
 								writer.String(buf);
 							}
 							writer.EndArray();
+							// frame rates of each size, same order as "size": "30,15" or "5-30" (range)
+							writer.String("fps");
+							writer.StartArray();
+							DL_FOREACH(fmt_desc->frame_descs, frame_desc)
+							{
+								char fps[128];
+								int len = 0;
+								fps[0] = '\0';
+								if (frame_desc->bFrameIntervalType && frame_desc->intervals) {
+									for (int i = 0; i < frame_desc->bFrameIntervalType && frame_desc->intervals[i]
+											&& len < (int)sizeof(fps) - 16; i++) {
+										len += snprintf(fps + len, sizeof(fps) - len, "%s%.0f", i ? "," : "",
+											10000000.0 / frame_desc->intervals[i]);
+									}
+								} else if (frame_desc->dwMinFrameInterval && frame_desc->dwMaxFrameInterval) {
+									snprintf(fps, sizeof(fps), "%.0f-%.0f",
+										10000000.0 / frame_desc->dwMaxFrameInterval,
+										10000000.0 / frame_desc->dwMinFrameInterval);
+								} else if (frame_desc->dwDefaultFrameInterval) {
+									snprintf(fps, sizeof(fps), "%.0f",
+										10000000.0 / frame_desc->dwDefaultFrameInterval);
+								}
+								fps[sizeof(fps)-1] = '\0';
+								writer.String(fps);
+							}
+							writer.EndArray();
 							break;
 						default:
 							break;
