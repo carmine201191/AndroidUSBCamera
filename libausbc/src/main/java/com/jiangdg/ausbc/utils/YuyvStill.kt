@@ -95,18 +95,29 @@ object YuyvStill {
         }
     }
 
-    /** True if the frame is (almost) all black: the camera did not really send a picture. */
+    /**
+     * True if the frame is flat (black, grey, one colour): the camera did not really send a
+     * picture. Samples the brightness over the whole frame.
+     */
     fun isBlack(yuyv: ByteArray, width: Int, height: Int): Boolean {
+        var min = 255
+        var max = 0
         var sum = 0L
         var n = 0
         var i = 0
-        val step = 4099 * 2
-        while (i < width * height * 2 && i < yuyv.size) {
-            sum += yuyv[i].toInt() and 0xFF
+        val total = minOf(width * height * 2, yuyv.size)
+        val step = 997 * 2
+        while (i < total) {
+            val y = yuyv[i].toInt() and 0xFF
+            if (y < min) min = y
+            if (y > max) max = y
+            sum += y
             n++
             i += step
         }
-        return n == 0 || sum / n < 4
+        val flat = n == 0 || max - min < 24 || sum / n < 6
+        Logger.i(TAG, "raw frame check: min=$min max=$max mean=${if (n > 0) sum / n else 0} -> flat=$flat")
+        return flat
     }
 
     private fun pack(r: Int, g: Int, b: Int): Int {
