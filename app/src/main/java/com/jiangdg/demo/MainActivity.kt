@@ -39,18 +39,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val wasRunning = CrashReport.setRunning(this, true)
         setStatusBar()
         viewBinding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(viewBinding.root)
 //        replaceDemoFragment(DemoMultiCameraFragment())
         replaceDemoFragment(DemoFragment())
-        CrashReport.showIfCrashed(this)
+        CrashReport.showIfCrashed(this, wasRunning)
 //        replaceDemoFragment(GlSurfaceFragment())
     }
 
     override fun onStart() {
         super.onStart()
         mWakeLock = Utils.wakeLock(this)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (isFinishing) CrashReport.setRunning(this, false)
     }
 
     override fun onStop() {

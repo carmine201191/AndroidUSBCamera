@@ -18,9 +18,36 @@ import java.util.concurrent.TimeUnit
 object CrashReport {
     private const val PREFS = "crash_report"
     private const val KEY_LAST = "last_shown"
+    private const val KEY_ACTION = "last_action"
+    private const val KEY_RUNNING = "running"
+
+    /** Remember what is being done; written at once so it survives a crash. Empty = nothing risky. */
+    fun note(context: Context, action: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ACTION, action).commit()
+    }
+
+    /** Call from onCreate (true) and from onDestroy when the app is really closing (false). */
+    fun setRunning(context: Context, running: Boolean): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val wasRunning = prefs.getBoolean(KEY_RUNNING, false)
+        prefs.edit().putBoolean(KEY_RUNNING, running).commit()
+        return wasRunning
+    }
+
     private val MARKERS = listOf("FATAL EXCEPTION", "Fatal signal", "SIGSEGV", "SIGABRT", "backtrace:")
 
-    fun showIfCrashed(activity: Activity) {
+    fun showIfCrashed(activity: Activity, wasRunning: Boolean) {
+        val prefs0 = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val action = prefs0.getString(KEY_ACTION, "") ?: ""
+        if (wasRunning && action.isNotEmpty()) {
+            prefs0.edit().putString(KEY_ACTION, "").commit()
+            AlertDialog.Builder(activity)
+                .setTitle("L'app si è chiusa durante un'operazione")
+                .setMessage("Operazione in corso prima della chiusura:\n\n$action")
+                .setPositiveButton("Ok", null)
+                .show()
+            return
+        }
         Thread {
             val log = try {
                 val p = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-t", "600", "*:W"))

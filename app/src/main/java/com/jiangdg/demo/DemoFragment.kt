@@ -318,6 +318,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 updateAutoFocusLabel(true)
             }
         }
+        mViewBinding.rawStillTv.visibility = View.GONE
         updateRawStillLabel()
         mViewBinding.rawStillTv.setOnClickListener {
             mRawStill = !mRawStill
@@ -483,6 +484,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     private fun handleCameraOpened() {
+        context?.let { CrashReport.note(it, "") }
         mViewBinding.uvcLogoIv.visibility = View.GONE
         mViewBinding.frameRateTv.visibility = View.VISIBLE
         // align gestures and indicator with the zoom kept by the camera
@@ -822,6 +824,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                     if (selectedIndex == index) {
                         return@listItemsSingleChoice
                     }
+                    CrashReport.note(requireContext(), "Cambio risoluzione a ${previewSizes[index].width}x${previewSizes[index].height}")
                     updateResolution(previewSizes[index].width, previewSizes[index].height)
                 }
             }
