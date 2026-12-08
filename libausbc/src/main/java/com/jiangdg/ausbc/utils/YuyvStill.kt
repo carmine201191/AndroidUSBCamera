@@ -95,6 +95,20 @@ object YuyvStill {
         }
     }
 
+    /** True if the frame is (almost) all black: the camera did not really send a picture. */
+    fun isBlack(yuyv: ByteArray, width: Int, height: Int): Boolean {
+        var sum = 0L
+        var n = 0
+        var i = 0
+        val step = 4099 * 2
+        while (i < width * height * 2 && i < yuyv.size) {
+            sum += yuyv[i].toInt() and 0xFF
+            n++
+            i += step
+        }
+        return n == 0 || sum / n < 4
+    }
+
     private fun pack(r: Int, g: Int, b: Int): Int {
         val rr = if (r < 0) 0 else if (r > 255) 255 else r
         val gg = if (g < 0) 0 else if (g > 255) 255 else g

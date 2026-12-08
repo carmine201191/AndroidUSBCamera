@@ -61,18 +61,9 @@
         style="@style/Camera2TopButtonStyle"
         android:src="@drawable/ic_menu_sliders"
         app:layout_constraintBottom_toTopOf="@id/toolbarBottomBarrier"
-        app:layout_constraintEnd_toStartOf="@id/voiceBtn"
+        app:layout_constraintEnd_toStartOf="@id/resolutionBtn"
         app:layout_constraintStart_toEndOf="@id/effects_btn"
         app:layout_constraintTop_toTopOf="@id/toolbarBg"/>
-
-    <ImageView
-        android:id="@+id/voiceBtn"
-        style="@style/Camera2TopButtonStyle"
-        android:src="@mipmap/camera_voice_off"
-        app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
-        app:layout_constraintEnd_toStartOf="@id/resolutionBtn"
-        app:layout_constraintStart_toEndOf="@id/cameraTypeBtn"
-        app:layout_constraintTop_toTopOf="@id/toolbarBg" />
 
     <ImageView
         android:id="@+id/resolutionBtn"
@@ -80,7 +71,7 @@
         android:src="@mipmap/camera_resolution"
         app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
         app:layout_constraintEnd_toEndOf="@id/toolbarBg"
-        app:layout_constraintStart_toEndOf="@id/voiceBtn"
+        app:layout_constraintStart_toEndOf="@id/cameraTypeBtn"
         app:layout_constraintTop_toTopOf="@id/toolbarBg" />
 
     <androidx.constraintlayout.widget.Barrier
@@ -88,13 +79,13 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:barrierDirection="bottom"
-        app:constraint_referenced_ids="settingsBtn,effects_btn,cameraTypeBtn,voiceBtn,resolutionBtn" />
+        app:constraint_referenced_ids="settingsBtn,effects_btn,cameraTypeBtn,resolutionBtn" />
 
     <androidx.constraintlayout.widget.Group
         android:id="@+id/toolbarGroup"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:constraint_referenced_ids="toolbarBottomBarrier, settingsBtn,effects_btn,cameraTypeBtn,voiceBtn,resolutionBtn"/>
+        app:constraint_referenced_ids="toolbarBottomBarrier, settingsBtn,effects_btn,cameraTypeBtn,resolutionBtn"/>
 
     <View
         android:id="@+id/controlPanelLayout"
@@ -183,21 +174,6 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toEndOf="@id/takePictureModeTv"
             app:layout_constraintTop_toTopOf="parent" />
-
-        <TextView
-            android:id="@+id/recordAudioModeTv"
-            android:layout_width="wrap_content"
-            android:layout_height="0dp"
-            android:layout_marginStart="20dp"
-            android:drawableBottom="@drawable/camera_bottom_dot_transparent"
-            android:gravity="center"
-            android:text="audio"
-            android:textColor="@color/white"
-            android:textSize="14sp"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toEndOf="@id/recordVideoModeTv"
-            app:layout_constraintTop_toTopOf="parent" />
-
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <androidx.constraintlayout.widget.ConstraintLayout

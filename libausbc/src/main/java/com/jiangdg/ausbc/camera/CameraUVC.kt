@@ -504,6 +504,10 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             Logger.w(TAG, "no raw frame, using the JPEG of the camera")
             return false
         }
+        if (YuyvStill.isBlack(data, w, h)) {
+            Logger.w(TAG, "raw frame is black, using the JPEG of the camera")
+            return false
+        }
         val date = mDateFormat.format(System.currentTimeMillis())
         val title = savePath ?: "IMG_AUSBC_RAW_$date"
         val displayName = savePath ?: "$title.jpg"
@@ -873,7 +877,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         private const val MAX_FPS = 61
         private const val STILL_TIMEOUT_MS = 2500
         private const val MAX_BURST = 10
-        private const val RAW_STILL_TIMEOUT_SEC = 20L
+        private const val RAW_STILL_TIMEOUT_SEC = 12L
         private const val FOCUS_SETTLE_MS = 220L
         private const val FOCUS_FRAME_TIMEOUT_MS = 1500
     }

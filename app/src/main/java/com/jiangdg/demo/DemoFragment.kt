@@ -89,8 +89,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
 
     private val mCameraModeTabMap = mapOf(
         CaptureMediaView.CaptureMode.MODE_CAPTURE_PIC to R.id.takePictureModeTv,
-        CaptureMediaView.CaptureMode.MODE_CAPTURE_VIDEO to R.id.recordVideoModeTv,
-        CaptureMediaView.CaptureMode.MODE_CAPTURE_AUDIO to R.id.recordAudioModeTv
+        CaptureMediaView.CaptureMode.MODE_CAPTURE_VIDEO to R.id.recordVideoModeTv
     )
 
     private val mEffectDataList by lazy {
@@ -164,7 +163,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         mViewBinding.effectsBtn.setOnClickListener(this)
         mViewBinding.cameraTypeBtn.setOnClickListener(this)
         mViewBinding.settingsBtn.setOnClickListener(this)
-        mViewBinding.voiceBtn.setOnClickListener(this)
         mViewBinding.resolutionBtn.setOnClickListener(this)
         mViewBinding.albumPreviewIv.setOnClickListener(this)
         mViewBinding.captureBtn.setOnViewClickListener(this)
@@ -526,13 +524,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mCameraMode = CaptureMediaView.CaptureMode.MODE_CAPTURE_VIDEO
             updateCameraModeSwitchUI()
         }
-        mViewBinding.recordAudioModeTv.setOnClickListener {
-            if (mCameraMode == CaptureMediaView.CaptureMode.MODE_CAPTURE_AUDIO) {
-                return@setOnClickListener
-            }
-            mCameraMode = CaptureMediaView.CaptureMode.MODE_CAPTURE_AUDIO
-            updateCameraModeSwitchUI()
-        }
         updateCameraModeSwitchUI()
         showRecentMedia()
     }
@@ -579,9 +570,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         when (mode) {
             CaptureMediaView.CaptureMode.MODE_CAPTURE_PIC -> {
                 captureImage()
-            }
-            CaptureMediaView.CaptureMode.MODE_CAPTURE_AUDIO -> {
-                captureAudio()
             }
             else -> {
                 captureVideo()
@@ -720,9 +708,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                     mViewBinding.cameraTypeBtn -> {
                         mViewBinding.adjustPanel.visibility =
                             if (mViewBinding.adjustPanel.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-                    }
-                    mViewBinding.voiceBtn -> {
-                        playMic()
                     }
                     mViewBinding.resolutionBtn -> {
                         showResolutionDialog()
@@ -888,28 +873,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         }
     }
 
-    private fun playMic() {
-        if (isPlayingMic) {
-            stopPlayMic()
-            return
-        }
-        startPlayMic(object : IPlayCallBack {
-            override fun onBegin() {
-                mViewBinding.voiceBtn.setImageResource(R.mipmap.camera_voice_on)
-                isPlayingMic = true
-            }
-
-            override fun onError(error: String) {
-                mViewBinding.voiceBtn.setImageResource(R.mipmap.camera_voice_off)
-                isPlayingMic = false
-            }
-
-            override fun onComplete() {
-                mViewBinding.voiceBtn.setImageResource(R.mipmap.camera_voice_off)
-                isPlayingMic = false
-            }
-        })
-    }
 
     private fun showRecentMedia(isImage: Boolean? = null) {
         lifecycleScope.launch(Dispatchers.IO) {
