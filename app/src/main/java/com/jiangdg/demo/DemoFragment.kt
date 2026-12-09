@@ -299,6 +299,22 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         }
     }
 
+    private fun bindPercentSlider(sb: SeekBar, label: TextView, name: String, apply: (Int) -> Unit) {
+        sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                label.text = "$name $progress%"
+                if (!fromUser) return
+                try {
+                    apply(progress)
+                } catch (e: Throwable) {
+                    ToastUtils.show("$name non supportata da questa camera")
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+    }
+
     private fun updateRawStillLabel() {
         mViewBinding.rawStillTv.text = if (mRawStill) {
             "Foto: RAW YUYV senza compressione (lenta)"
@@ -337,6 +353,21 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+        mViewBinding.moreAdjustTv.setOnClickListener {
+            val open = mViewBinding.extraAdjustPanel.visibility != View.VISIBLE
+            mViewBinding.extraAdjustPanel.visibility = if (open) View.VISIBLE else View.GONE
+            mViewBinding.moreAdjustTv.text = if (open) "Altre regolazioni ▲" else "Altre regolazioni ▼"
+        }
+        // contrast, saturation and sharpness: percent of the range of the camera
+        bindPercentSlider(mViewBinding.contrastSb, mViewBinding.contrastLabelTv, "Contrasto") {
+            (getCurrentCamera() as? CameraUVC)?.setContrast(it)
+        }
+        bindPercentSlider(mViewBinding.saturationSb, mViewBinding.saturationLabelTv, "Saturazione") {
+            (getCurrentCamera() as? CameraUVC)?.setSaturation(it)
+        }
+        bindPercentSlider(mViewBinding.sharpnessSb, mViewBinding.sharpnessLabelTv, "Nitidezza") {
+            (getCurrentCamera() as? CameraUVC)?.setSharpness(it)
+        }
         // brightness range comes from the camera, set in handleCameraOpened()
         mViewBinding.brightnessSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -507,6 +538,16 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             val cur = cam.getBrightness() ?: min
             mViewBinding.brightnessSb.progress = (cur - min).coerceIn(0, mViewBinding.brightnessSb.max)
             mViewBinding.brightnessLabelTv.text = "Luminosità $cur"
+        }
+        // current values of the other adjustments
+        (getCurrentCamera() as? CameraUVC)?.also { cam ->
+            try {
+                mViewBinding.contrastSb.progress = (cam.getContrast() ?: 50).coerceIn(0, 100)
+                mViewBinding.saturationSb.progress = (cam.getSaturation() ?: 50).coerceIn(0, 100)
+                mViewBinding.sharpnessSb.progress = (cam.getSharpness() ?: 50).coerceIn(0, 100)
+            } catch (e: Throwable) {
+                // not every camera has them
+            }
         }
         // the camera starts in autofocus
         updateAutoFocusLabel(true)

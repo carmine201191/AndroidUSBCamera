@@ -254,6 +254,13 @@ class RenderManager(
             iw = maxOf(2, (iw * k).toInt() and 1.inv())
             ih = maxOf(2, (ih * k).toInt() and 1.inv())
         }
+        // very big sensors (50 MP): two RGBA textures of the full size would need hundreds of MB
+        val pixels = iw.toLong() * ih
+        if (pixels > MAX_INTERNAL_PIXELS) {
+            val k = Math.sqrt(MAX_INTERNAL_PIXELS.toDouble() / pixels)
+            iw = maxOf(2, (iw * k).toInt() and 1.inv())
+            ih = maxOf(2, (ih * k).toInt() and 1.inv())
+        }
         val internalChanged = iw != mWidth || ih != mHeight
         mWidth = iw
         mHeight = ih
@@ -586,6 +593,8 @@ class RenderManager(
 
     companion object {
         private const val TAG = "RenderManager"
+        // 13.2 MP: enough for 4208x3120, bigger frames are scaled down inside the GL pipeline only
+        private const val MAX_INTERNAL_PIXELS = 13_200_000L
         private const val RENDER_THREAD = "gl_render"
         private const val RENDER_CODEC_THREAD = "gl_render_codec"
         // render
