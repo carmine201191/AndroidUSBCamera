@@ -337,7 +337,14 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                         // use opengl render
                         // if surface is null, force off screen render whatever mode
                         // and use init preview size（measure size） for render size
-                        val measureSize = try {
+                        // wait for the first measure of the view, but not when the view is already
+                        // laid out with its surface (reopening the camera): its size will not change
+                        // again and the wait would just burn the whole 2 seconds
+                        val viewReady = view != null && view.getSurfaceWidth() > 0 &&
+                            view.getSurfaceHeight() > 0 && view.getSurface() != null
+                        val measureSize = if (viewReady) {
+                            null
+                        } else try {
                             mSizeChangedFuture = SettableFuture()
                             mSizeChangedFuture?.get(2000, TimeUnit.MILLISECONDS)
                         } catch (e: Exception) {

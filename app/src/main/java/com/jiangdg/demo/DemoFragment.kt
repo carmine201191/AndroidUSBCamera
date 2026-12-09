@@ -335,7 +335,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mViewBinding.root.postDelayed({
                 if (!mCameraOn) return@postDelayed
                 requestPermission(device)
-            }, 700)
+            }, 150)
             // safety net: nothing opened after a while, open on the current connection
             mViewBinding.root.postDelayed({
                 if (mCameraOn && getCurrentCamera()?.isCameraOpened() != true) {
