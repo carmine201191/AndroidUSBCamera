@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">AUSBC3</string>
+    <string name="app_name" translatable="false">Anonimus Camera</string>
     <string name="permission_tip">Hai negato l\'autorizzazione. Vai nelle Impostazioni per attivare i permessi.</string>
     <string name="dialog_contact_title">Contatti:</string>
     <string name="dialog_contact_message">765067602@qq.com\n\n❤ versione: %s</string>
