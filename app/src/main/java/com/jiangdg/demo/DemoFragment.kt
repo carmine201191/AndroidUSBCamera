@@ -329,7 +329,19 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         } else {
             mCameraOn = true
             mViewBinding.powerBtn.setImageResource(R.drawable.ic_power_on)
-            openCamera(getCameraView())
+            // like a new plug-in: a fresh USB connection, then the camera opens (onConnectDev).
+            // Reopening on the old connection left a black preview.
+            val device = getCurrentCamera()?.getUsbDevice()
+            mViewBinding.root.postDelayed({
+                if (!mCameraOn) return@postDelayed
+                requestPermission(device)
+            }, 700)
+            // safety net: nothing opened after a while, open on the current connection
+            mViewBinding.root.postDelayed({
+                if (mCameraOn && getCurrentCamera()?.isCameraOpened() != true) {
+                    openCamera(getCameraView())
+                }
+            }, 6000)
         }
     }
 
