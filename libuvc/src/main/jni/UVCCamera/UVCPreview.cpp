@@ -697,26 +697,9 @@ void UVCPreview::do_preview(uvc_stream_ctrl_t *ctrl) {
 }
 
 static void copyFrame(const uint8_t *src, uint8_t *dest, const int width, int height, const int stride_src, const int stride_dest) {
-	const int h8 = height % 8;
-	for (int i = 0; i < h8; i++) {
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-	}
-	for (int i = 0; i < height; i += 8) {
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
-		memcpy(dest, src, width);
-		dest += stride_dest; src += stride_src;
+	// copy row by row: the former unrolled version copied more rows than there are when the
+	// height is not a multiple of 8 (540, 756, 972...) and wrote past the end of the Surface buffer
+	for (int i = 0; i < height; i++) {
 		memcpy(dest, src, width);
 		dest += stride_dest; src += stride_src;
 	}
