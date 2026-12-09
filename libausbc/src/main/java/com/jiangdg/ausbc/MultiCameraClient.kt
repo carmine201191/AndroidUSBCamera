@@ -295,6 +295,10 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
         private val mCacheEffectList by lazy {
             arrayListOf<AbstractEffect>()
         }
+        // preview size for which the camera view got its last layout
+        @Volatile
+        private var mLaidOutFor: Pair<Int, Int>? = null
+
         protected val mMainHandler: Handler by lazy {
             Handler(Looper.getMainLooper())
         }
@@ -340,8 +344,11 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                         // wait for the first measure of the view, but not when the view is already
                         // laid out with its surface (reopening the camera): its size will not change
                         // again and the wait would just burn the whole 2 seconds
+                        // only when the preview size is the same as the last time the view was laid
+                        // out for it: a different size changes the aspect ratio and the layout
                         val viewReady = view != null && view.getSurfaceWidth() > 0 &&
-                            view.getSurfaceHeight() > 0 && view.getSurface() != null
+                            view.getSurfaceHeight() > 0 && view.getSurface() != null &&
+                            mLaidOutFor == Pair(previewWidth, previewHeight)
                         val measureSize = if (viewReady) {
                             null
                         } else try {
@@ -350,6 +357,9 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                         } catch (e: Exception) {
                             e.printStackTrace()
                             null
+                        }
+                        if (!viewReady && measureSize != null) {
+                            mLaidOutFor = Pair(previewWidth, previewHeight)
                         }
                         Logger.i(TAG, "surface measure size $measureSize")
                         mCameraRequest!!.renderMode = CameraRequest.RenderMode.OPENGL
