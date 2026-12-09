@@ -38,13 +38,22 @@
         app:layout_constraintTop_toTopOf="parent" />
 
     <ImageView
+        android:id="@+id/powerBtn"
+        style="@style/Camera2TopButtonStyle"
+        android:src="@drawable/ic_power_on"
+        app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
+        app:layout_constraintEnd_toStartOf="@id/settingsBtn"
+        app:layout_constraintHorizontal_chainStyle="spread"
+        app:layout_constraintStart_toStartOf="@id/toolbarBg"
+        app:layout_constraintTop_toTopOf="@id/toolbarBg" />
+
+    <ImageView
         android:id="@+id/settingsBtn"
         style="@style/Camera2TopButtonStyle"
         android:src="@drawable/ic_scale_fill"
         app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
         app:layout_constraintEnd_toStartOf="@id/effects_btn"
-        app:layout_constraintHorizontal_chainStyle="spread"
-        app:layout_constraintStart_toStartOf="@id/toolbarBg"
+        app:layout_constraintStart_toEndOf="@id/powerBtn"
         app:layout_constraintTop_toTopOf="@id/toolbarBg" />
 
     <ImageView
@@ -79,13 +88,13 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:barrierDirection="bottom"
-        app:constraint_referenced_ids="settingsBtn,effects_btn,cameraTypeBtn,resolutionBtn" />
+        app:constraint_referenced_ids="powerBtn,settingsBtn,effects_btn,cameraTypeBtn,resolutionBtn" />
 
     <androidx.constraintlayout.widget.Group
         android:id="@+id/toolbarGroup"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:constraint_referenced_ids="toolbarBottomBarrier, settingsBtn,effects_btn,cameraTypeBtn,resolutionBtn"/>
+        app:constraint_referenced_ids="toolbarBottomBarrier, powerBtn,settingsBtn,effects_btn,cameraTypeBtn,resolutionBtn"/>
 
     <View
         android:id="@+id/controlPanelLayout"

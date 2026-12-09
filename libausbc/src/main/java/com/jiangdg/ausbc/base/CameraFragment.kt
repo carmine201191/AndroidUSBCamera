@@ -138,7 +138,9 @@ abstract class CameraFragment : BaseFragment(), ICameraStateCallBack {
                     }
                     mCurrentCamera = SettableFuture()
                     mCurrentCamera?.set(camera)
-                    openCamera(mCameraView)
+                    if (shouldAutoOpenCamera()) {
+                        openCamera(mCameraView)
+                    }
                     Logger.i(TAG, "camera connection. pid: ${device.productId}, vid: ${device.vendorId}")
                 }
             }
@@ -876,6 +878,9 @@ abstract class CameraFragment : BaseFragment(), ICameraStateCallBack {
             camera.resetSaturation()
         }
     }
+
+    /** Override to return false to keep the camera closed until the app opens it. */
+    protected open fun shouldAutoOpenCamera(): Boolean = true
 
     protected fun openCamera(st: IAspectRatio? = null) {
         when (st) {

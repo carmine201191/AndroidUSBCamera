@@ -162,6 +162,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         mViewBinding.lensFacingBtn1.setOnClickListener(this)
         mViewBinding.effectsBtn.setOnClickListener(this)
         mViewBinding.cameraTypeBtn.setOnClickListener(this)
+        mViewBinding.powerBtn.setOnClickListener(this)
         mViewBinding.settingsBtn.setOnClickListener(this)
         mViewBinding.resolutionBtn.setOnClickListener(this)
         mViewBinding.albumPreviewIv.setOnClickListener(this)
@@ -302,6 +303,35 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private val prefs by lazy { requireContext().getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
 
     private var mWbAuto = true
+
+    // the user switches the camera on and off with the first button of the bar
+    private var mCameraOn = true
+
+    override fun shouldAutoOpenCamera(): Boolean = mCameraOn
+
+    private fun togglePower() {
+        if (getCurrentCamera() == null) {
+            ToastUtils.show("Nessuna camera collegata")
+            return
+        }
+        if (mCameraOn) {
+            if (getCurrentCamera()?.isRecording() == true) {
+                ToastUtils.show("Ferma prima la registrazione")
+                return
+            }
+            mCameraOn = false
+            closeCamera()
+            mViewBinding.powerBtn.setImageResource(R.drawable.ic_power_off)
+            mViewBinding.adjustPanel.visibility = View.GONE
+            mViewBinding.uvcLogoIv.visibility = View.VISIBLE
+            mViewBinding.frameRateTv.visibility = View.GONE
+            ToastUtils.show("Camera spenta")
+        } else {
+            mCameraOn = true
+            mViewBinding.powerBtn.setImageResource(R.drawable.ic_power_on)
+            openCamera(getCameraView())
+        }
+    }
 
     private fun restorePercent(cam: CameraUVC, name: String, sb: SeekBar, apply: (Int) -> Unit) {
         run {
@@ -573,6 +603,8 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     private fun handleCameraOpened() {
+        mCameraOn = true
+        mViewBinding.powerBtn.setImageResource(R.drawable.ic_power_on)
         // the camera is open: the preview must stay alive for a few seconds before the
         // operation counts as survived (a crash while rendering has to keep the note)
         context?.let { CrashReport.note(it, "Anteprima appena aperta (${getCurrentCamera()?.getCameraRequest()?.previewWidth}x${getCurrentCamera()?.getCameraRequest()?.previewHeight}), chiusura durante il rendering") }
@@ -809,6 +841,9 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                         }
                     }
                     // top bar: FILL/FIT, INFO, MENU (zoom, brightness, burst)
+                    mViewBinding.powerBtn -> {
+                        togglePower()
+                    }
                     mViewBinding.settingsBtn -> {
                         toggleScaleMode()
                     }
