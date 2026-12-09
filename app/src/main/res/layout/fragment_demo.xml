@@ -368,6 +368,24 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:max="100" />
+
+            <TextView
+                android:id="@+id/wbModeTv"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="Bilanciamento del bianco: automatico"
+                android:textColor="@color/white"
+                android:textSize="15sp" />
+
+            <SeekBar
+                android:id="@+id/wbSb"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="100"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView

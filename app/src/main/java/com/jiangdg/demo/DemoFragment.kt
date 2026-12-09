@@ -299,11 +299,75 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         }
     }
 
+    private val prefs by lazy { requireContext().getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
+
+    private var mWbAuto = true
+
+    private fun restorePercent(cam: CameraUVC, name: String, sb: SeekBar, apply: (Int) -> Unit) {
+        val saved = prefs.getInt("p_$name", -1)
+        if (saved in 0..100) {
+            sb.progress = saved
+            apply(saved)
+        } else {
+            val cur = when (name) {
+                "Contrasto" -> cam.getContrast()
+                "Saturazione" -> cam.getSaturation()
+                else -> cam.getSharpness()
+            }
+            sb.progress = (cur ?: 50).coerceIn(0, 100)
+        }
+    }
+
+    private fun initWhiteBalance() {
+        mWbAuto = prefs.getBoolean("wb_auto", true)
+        updateWbUi()
+        mViewBinding.wbModeTv.setOnClickListener {
+            mWbAuto = !mWbAuto
+            prefs.edit().putBoolean("wb_auto", mWbAuto).apply()
+            applyWhiteBalance()
+            updateWbUi()
+        }
+        mViewBinding.wbSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                prefs.edit().putInt("wb_value", progress).apply()
+                try {
+                    (getCurrentCamera() as? CameraUVC)?.setWhiteBalance(progress)
+                } catch (e: Throwable) {
+                }
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        mViewBinding.wbSb.progress = prefs.getInt("wb_value", 50)
+    }
+
+    private fun updateWbUi() {
+        mViewBinding.wbModeTv.text = if (mWbAuto) {
+            "Bilanciamento del bianco: automatico"
+        } else {
+            "Bilanciamento del bianco: manuale"
+        }
+        mViewBinding.wbSb.visibility = if (mWbAuto) View.GONE else View.VISIBLE
+    }
+
+    private fun applyWhiteBalance() {
+        (getCurrentCamera() as? CameraUVC)?.also { cam ->
+            try {
+                cam.setAutoWhiteBalance(mWbAuto)
+                if (!mWbAuto) cam.setWhiteBalance(mViewBinding.wbSb.progress)
+            } catch (e: Throwable) {
+                ToastUtils.show("Bilanciamento del bianco non supportato da questa camera")
+            }
+        }
+    }
+
     private fun bindPercentSlider(sb: SeekBar, label: TextView, name: String, apply: (Int) -> Unit) {
         sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 label.text = "$name $progress%"
                 if (!fromUser) return
+                prefs.edit().putInt("p_$name", progress).apply()
                 try {
                     apply(progress)
                 } catch (e: Throwable) {
@@ -353,6 +417,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+        initWhiteBalance()
         mViewBinding.moreAdjustTv.setOnClickListener {
             val open = mViewBinding.extraAdjustPanel.visibility != View.VISIBLE
             mViewBinding.extraAdjustPanel.visibility = if (open) View.VISIBLE else View.GONE
@@ -380,11 +445,13 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
         // burst: take several frames and keep the sharpest one
+        mBurstShots = prefs.getInt("burst", 1).takeIf { it in BURST_STEPS } ?: 1
         mViewBinding.burstSb.progress = BURST_STEPS.indexOf(mBurstShots).coerceAtLeast(0)
         updateBurstLabel()
         mViewBinding.burstSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 mBurstShots = BURST_STEPS[progress.coerceIn(0, BURST_STEPS.size - 1)]
+                prefs.edit().putInt("burst", mBurstShots).apply()
                 getCurrentCamera()?.burstShots = mBurstShots
                 updateBurstLabel()
             }
@@ -539,12 +606,13 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             mViewBinding.brightnessSb.progress = (cur - min).coerceIn(0, mViewBinding.brightnessSb.max)
             mViewBinding.brightnessLabelTv.text = "Luminosità $cur"
         }
-        // current values of the other adjustments
+        // current values of the other adjustments; those set by the user in the past are restored
         (getCurrentCamera() as? CameraUVC)?.also { cam ->
             try {
-                mViewBinding.contrastSb.progress = (cam.getContrast() ?: 50).coerceIn(0, 100)
-                mViewBinding.saturationSb.progress = (cam.getSaturation() ?: 50).coerceIn(0, 100)
-                mViewBinding.sharpnessSb.progress = (cam.getSharpness() ?: 50).coerceIn(0, 100)
+                restorePercent(cam, "Contrasto", mViewBinding.contrastSb) { cam.setContrast(it) }
+                restorePercent(cam, "Saturazione", mViewBinding.saturationSb) { cam.setSaturation(it) }
+                restorePercent(cam, "Nitidezza", mViewBinding.sharpnessSb) { cam.setSharpness(it) }
+                applyWhiteBalance()
             } catch (e: Throwable) {
                 // not every camera has them
             }
@@ -597,9 +665,12 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
      * (the resolution button lets the user pick any supported size).
      */
     override fun getCameraRequest(): CameraRequest {
+        val sp = context?.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        val savedWidth = sp?.getInt("res_w", 1920)?.takeIf { it > 0 } ?: 1920
+        val savedHeight = sp?.getInt("res_h", 1080)?.takeIf { it > 0 } ?: 1080
         return CameraRequest.Builder()
-            .setPreviewWidth(1920)
-            .setPreviewHeight(1080)
+            .setPreviewWidth(savedWidth)
+            .setPreviewHeight(savedHeight)
             .setRenderMode(CameraRequest.RenderMode.OPENGL)
             .setDefaultRotateType(RotateType.ANGLE_0)
             .setAudioSource(CameraRequest.AudioSource.SOURCE_SYS_MIC)
@@ -871,6 +942,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                         return@listItemsSingleChoice
                     }
                     CrashReport.note(requireContext(), "Cambio risoluzione a ${previewSizes[index].width}x${previewSizes[index].height}")
+                    prefs.edit().putInt("res_w", previewSizes[index].width).putInt("res_h", previewSizes[index].height).apply()
                     updateResolution(previewSizes[index].width, previewSizes[index].height)
                 }
             }

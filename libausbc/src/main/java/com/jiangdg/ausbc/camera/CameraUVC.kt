@@ -693,6 +693,13 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
     }
 
     /**
+     * Set the white balance, percent of the range of the camera (needs auto white balance off)
+     */
+    fun setWhiteBalance(percent: Int) {
+        mUvcCamera?.setWhiteBlance(percent)
+    }
+
+    /**
      * Get auto white balance
      *
      * @return true enable auto white balance
