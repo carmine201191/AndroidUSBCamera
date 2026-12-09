@@ -304,11 +304,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     private var mWbAuto = true
 
     private fun restorePercent(cam: CameraUVC, name: String, sb: SeekBar, apply: (Int) -> Unit) {
-        val saved = prefs.getInt("p_$name", -1)
-        if (saved in 0..100) {
-            sb.progress = saved
-            apply(saved)
-        } else {
+        run {
             val cur = when (name) {
                 "Contrasto" -> cam.getContrast()
                 "Saturazione" -> cam.getSaturation()
@@ -319,18 +315,16 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
     }
 
     private fun initWhiteBalance() {
-        mWbAuto = prefs.getBoolean("wb_auto", true)
+        mWbAuto = true
         updateWbUi()
         mViewBinding.wbModeTv.setOnClickListener {
             mWbAuto = !mWbAuto
-            prefs.edit().putBoolean("wb_auto", mWbAuto).apply()
             applyWhiteBalance()
             updateWbUi()
         }
         mViewBinding.wbSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
-                prefs.edit().putInt("wb_value", progress).apply()
                 try {
                     (getCurrentCamera() as? CameraUVC)?.setWhiteBalance(progress)
                 } catch (e: Throwable) {
@@ -339,7 +333,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
-        mViewBinding.wbSb.progress = prefs.getInt("wb_value", 50)
+        mViewBinding.wbSb.progress = 50
     }
 
     private fun updateWbUi() {
@@ -367,7 +361,6 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 label.text = "$name $progress%"
                 if (!fromUser) return
-                prefs.edit().putInt("p_$name", progress).apply()
                 try {
                     apply(progress)
                 } catch (e: Throwable) {
@@ -445,13 +438,11 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
         // burst: take several frames and keep the sharpest one
-        mBurstShots = prefs.getInt("burst", 1).takeIf { it in BURST_STEPS } ?: 1
         mViewBinding.burstSb.progress = BURST_STEPS.indexOf(mBurstShots).coerceAtLeast(0)
         updateBurstLabel()
         mViewBinding.burstSb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 mBurstShots = BURST_STEPS[progress.coerceIn(0, BURST_STEPS.size - 1)]
-                prefs.edit().putInt("burst", mBurstShots).apply()
                 getCurrentCamera()?.burstShots = mBurstShots
                 updateBurstLabel()
             }
@@ -981,8 +972,22 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         return null
     }
 
+    @Volatile
+    private var mLastMediaPath: String? = null
+
+    /** Opens the last picture or video itself in the viewer; the gallery if it can't be found. */
     private fun goToGalley() {
         try {
+            val uri = mLastMediaPath?.let { findMediaUri(it) }
+            if (uri != null) {
+                val isVideo = mLastMediaPath?.endsWith(".mp4", true) == true
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, if (isVideo) "video/*" else "image/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(this)
+                }
+                return
+            }
             Intent(
                 Intent.ACTION_VIEW,
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI
@@ -992,6 +997,18 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         } catch (e: Exception) {
             ToastUtils.show("Errore di apertura: ${e.localizedMessage}")
         }
+    }
+
+    private fun findMediaUri(path: String): android.net.Uri? {
+        val resolver = requireContext().contentResolver
+        for (base in listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) {
+            resolver.query(base, arrayOf(MediaStore.MediaColumns._ID), MediaStore.MediaColumns.DATA + "=?", arrayOf(path), null)?.use {
+                if (it.moveToFirst()) {
+                    return android.content.ContentUris.withAppendedId(base, it.getLong(0))
+                }
+            }
+        }
+        return null
     }
 
 
@@ -1007,6 +1024,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 } else {
                     MediaUtils.findRecentMedia(requireContext())
                 }?.also { path ->
+                    mLastMediaPath = path
                     val size = Utils.dp2px(requireContext(), 38F)
                     ImageLoaders.of(this@DemoFragment)
                         .loadAsBitmap(path, size, size, object : ILoader.OnLoadedResultListener {
