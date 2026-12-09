@@ -701,8 +701,11 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
      */
     override fun getCameraRequest(): CameraRequest {
         val sp = context?.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-        val savedWidth = sp?.getInt("res_w", 1920)?.takeIf { it > 0 } ?: 1920
-        val savedHeight = sp?.getInt("res_h", 1080)?.takeIf { it > 0 } ?: 1080
+        // the resolution is remembered for each camera module (VID:PID)
+        val dev = getCurrentCamera()?.getUsbDevice()
+        val key = if (dev != null) "_${dev.vendorId}_${dev.productId}" else ""
+        val savedWidth = sp?.getInt("res_w$key", 1920)?.takeIf { it > 0 } ?: 1920
+        val savedHeight = sp?.getInt("res_h$key", 1080)?.takeIf { it > 0 } ?: 1080
         return CameraRequest.Builder()
             .setPreviewWidth(savedWidth)
             .setPreviewHeight(savedHeight)
@@ -980,7 +983,9 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                         return@listItemsSingleChoice
                     }
                     CrashReport.note(requireContext(), "Cambio risoluzione a ${previewSizes[index].width}x${previewSizes[index].height}")
-                    prefs.edit().putInt("res_w", previewSizes[index].width).putInt("res_h", previewSizes[index].height).apply()
+                    val dev = getCurrentCamera()?.getUsbDevice()
+                    val key = if (dev != null) "_${dev.vendorId}_${dev.productId}" else ""
+                    prefs.edit().putInt("res_w$key", previewSizes[index].width).putInt("res_h$key", previewSizes[index].height).apply()
                     updateResolution(previewSizes[index].width, previewSizes[index].height)
                 }
             }
