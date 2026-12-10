@@ -750,6 +750,9 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          */
         fun setRenderSize(width: Int, height: Int) {
             mSizeChangedFuture?.set(Pair(width, height))
+            // the view changed size after the preview started (FILL/FIT, layout): the GL viewport
+            // has to follow, or the picture is cropped / shifted
+            mRenderManager?.setRenderSize(width, height)
         }
 
         /**
