@@ -50,7 +50,7 @@
     <ImageView
         android:id="@+id/settingsBtn"
         style="@style/Camera2TopButtonStyle"
-        android:src="@drawable/ic_scale_fill"
+        android:src="@drawable/ic_scale_fit"
         app:layout_constraintBottom_toBottomOf="@+id/toolbarBg"
         app:layout_constraintEnd_toStartOf="@id/effects_btn"
         app:layout_constraintStart_toEndOf="@id/powerBtn"

@@ -203,7 +203,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
      */
     private fun initScaleMode() {
         val view = mViewBinding.cameraViewContainer.getChildAt(0) as? AspectRatioTextureView ?: return
-        view.setScaleMode(AspectRatioTextureView.ScaleMode.FILL)
+        view.setScaleMode(AspectRatioTextureView.ScaleMode.FIT)
         updateScaleModeIcon(view.getScaleMode())
     }
 
