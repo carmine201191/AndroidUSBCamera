@@ -457,6 +457,8 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             cam.stopPreview()
             switched = true
             cam.setPreviewSize(max.width, max.height, MIN_FS, MAX_FPS, UVCCamera.FRAME_FORMAT_MJPEG, UVCCamera.DEFAULT_BANDWIDTH)
+            // the native preview starts only when it has a display (stopPreview released it)
+            attachPreviewDisplay(mPreviewView)
             cam.startPreview()
             // let the exposure of the camera settle after the restart
             Thread.sleep(MAX_RES_SETTLE_MS)
