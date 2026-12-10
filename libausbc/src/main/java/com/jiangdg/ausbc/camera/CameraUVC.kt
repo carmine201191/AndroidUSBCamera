@@ -17,7 +17,9 @@ package com.jiangdg.ausbc.camera
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.PixelFormat
 import android.graphics.SurfaceTexture
+import android.media.ImageReader
 import android.hardware.usb.UsbDevice
 import android.provider.MediaStore
 import android.view.Surface
@@ -226,6 +228,8 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         releaseEncodeProcessor()
         mUvcCamera?.destroy()
         mUvcCamera = null
+        mPreviewSurface?.release()
+        mPreviewSurface = null
         if (Utils.debugCamera) {
             Logger.i(TAG, " stop preview, name = ${device.deviceName}")
         }
@@ -416,12 +420,23 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
     @Volatile
     private var mPreviewView: Any? = null
 
+    // the Surface made for the camera: it has to be released before a new one is made on the same
+    // SurfaceTexture, or the new one can not connect and the preview freezes
+    @Volatile
+    private var mPreviewSurface: Surface? = null
+
+    private fun attachSurface(surface: Surface) {
+        mPreviewSurface?.release()
+        mPreviewSurface = surface
+        mUvcCamera?.setPreviewDisplay(surface)
+    }
+
     private fun attachPreviewDisplay(cameraView: Any?) {
         when (cameraView) {
             is Surface -> mUvcCamera?.setPreviewDisplay(cameraView)
-            is SurfaceTexture -> mUvcCamera?.setPreviewTexture(cameraView)
+            is SurfaceTexture -> attachSurface(Surface(cameraView))
             is SurfaceView -> mUvcCamera?.setPreviewDisplay(cameraView.holder)
-            is TextureView -> mUvcCamera?.setPreviewTexture(cameraView.surfaceTexture)
+            is TextureView -> attachSurface(Surface(cameraView.surfaceTexture))
             else -> throw IllegalStateException("Only support Surface or SurfaceTexture or SurfaceView or TextureView or GLSurfaceView--$cameraView")
         }
     }
@@ -453,12 +468,23 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         val w = request.previewWidth
         val h = request.previewHeight
         var switched = false
+        var reader: ImageReader? = null
         try {
             cam.stopPreview()
             switched = true
             cam.setPreviewSize(max.width, max.height, MIN_FS, MAX_FPS, UVCCamera.FRAME_FORMAT_MJPEG, UVCCamera.DEFAULT_BANDWIDTH)
-            // the native preview starts only when it has a display (stopPreview released it)
-            attachPreviewDisplay(mPreviewView)
+            // the native preview starts only when it has a display (stopPreview released it).
+            // A throw-away one: the real preview is left untouched, and does not get a huge
+            // frame size for a moment
+            val rd = ImageReader.newInstance(64, 64, PixelFormat.RGBA_8888, 2)
+            reader = rd
+            rd.setOnImageAvailableListener({ r ->
+                try {
+                    r.acquireLatestImage()?.close()
+                } catch (e: Throwable) {
+                }
+            }, mMainHandler)
+            cam.setPreviewDisplay(rd.surface)
             cam.startPreview()
             // let the exposure of the camera settle after the restart
             Thread.sleep(MAX_RES_SETTLE_MS)
@@ -480,6 +506,10 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
                     Logger.e(TAG, "restoring the preview failed, err = ${e.localizedMessage}", e)
                     mMainHandler.post { callback.onError("Anteprima non ripristinata, riapri la camera") }
                 }
+            }
+            try {
+                reader?.close()
+            } catch (e: Throwable) {
             }
             mRawStillBusy.set(false)
         }
