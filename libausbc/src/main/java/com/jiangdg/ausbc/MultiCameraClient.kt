@@ -282,6 +282,13 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          */
         @Volatile
         var rawStill: Boolean = false
+
+        /**
+         * Take stills at the biggest size of the camera even if the preview runs at a smaller one
+         * (faster preview): the stream is switched for a moment at every shot.
+         */
+        @Volatile
+        var maxResStill: Boolean = false
         private var mCameraView: Any? = null
         private var mCameraStateCallback: ICameraStateCallBack? = null
         private var mSizeChangedFuture: SettableFuture<Pair<Int, Int>>? = null
@@ -421,7 +428,8 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                             val plain = (mRotateType == null || mRotateType == RotateType.ANGLE_0)
                                 && mRenderManager?.getCacheEffectList().isNullOrEmpty()
                             val raw = plain && rawStill && supportsRawStill()
-                            if (raw || (plain && supportsFullResStill())) {
+                            val maxRes = plain && maxResStill && supportsMaxResStill()
+                            if (raw || maxRes || (plain && supportsFullResStill())) {
                                 // best available: raw YUYV, full resolution JPEG of the camera, then the
                                 // screen sized GL picture as fallback
                                 val zoom = mDigitalZoom
@@ -429,6 +437,9 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
                                     var done = false
                                     if (raw) {
                                         done = captureRawStill(path, cb, zoom)
+                                    }
+                                    if (!done && maxRes) {
+                                        done = captureMaxResImage(path, cb, zoom)
                                     }
                                     if (!done && supportsFullResStill()) {
                                         done = captureFullResImage(path, cb, zoom)
@@ -499,6 +510,16 @@ class MultiCameraClient(ctx: Context, callback: IDeviceConnectCallBack?) {
          * @return false if it could not be done, the caller then tries the next best way
          */
         protected open fun captureRawStill(
+            savePath: String?,
+            callback: ICaptureCallBack,
+            zoom: DigitalZoomState
+        ): Boolean = false
+
+        /** True if the camera has a bigger size than the one of the preview, see [maxResStill]. */
+        protected open fun supportsMaxResStill(): Boolean = false
+
+        /** Still at the biggest size of the camera, see [maxResStill]. false = not done. */
+        protected open fun captureMaxResImage(
             savePath: String?,
             callback: ICaptureCallBack,
             zoom: DigitalZoomState

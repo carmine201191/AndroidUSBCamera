@@ -416,9 +416,9 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
 
     private fun updateRawStillLabel() {
         mViewBinding.rawStillTv.text = if (mRawStill) {
-            "Foto: RAW YUYV senza compressione (lenta)"
+            "Foto: alla massima risoluzione della camera (più lenta)"
         } else {
-            "Foto: JPEG della camera (veloce)"
+            "Foto: alla risoluzione dell'anteprima (veloce)"
         }
     }
 
@@ -433,14 +433,13 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
                 updateAutoFocusLabel(true)
             }
         }
-        mViewBinding.rawStillTv.visibility = View.GONE
         updateRawStillLabel()
         mViewBinding.rawStillTv.setOnClickListener {
             mRawStill = !mRawStill
-            getCurrentCamera()?.rawStill = mRawStill
+            getCurrentCamera()?.maxResStill = mRawStill
             updateRawStillLabel()
             if (mRawStill) {
-                ToastUtils.show("RAW YUYV: nessuna compressione, ma lenta (anche qualche secondo a foto) e l'anteprima si ferma per un attimo")
+                ToastUtils.show("Foto alla massima risoluzione: a ogni scatto l'anteprima si ferma per un secondo o due")
             }
         }
         // zoom 1.0x .. 8.0x in steps of 0.1
@@ -656,7 +655,7 @@ class DemoFragment : CameraFragment(), View.OnClickListener, CaptureMediaView.On
         updateAutoFocusLabel(true)
         // keep the burst setting after the camera is reopened
         getCurrentCamera()?.burstShots = mBurstShots
-        getCurrentCamera()?.rawStill = mRawStill
+        getCurrentCamera()?.maxResStill = mRawStill
         ToastUtils.show("Camera aperta")
     }
 

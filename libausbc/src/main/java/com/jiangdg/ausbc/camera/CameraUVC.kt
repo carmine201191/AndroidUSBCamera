@@ -205,23 +205,8 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             mUvcCamera?.setFrameCallback(frameCallBack, UVCCamera.PIXEL_FORMAT_YUV420SP)
         }
         // 3. start preview
-        when(cameraView) {
-            is Surface -> {
-                mUvcCamera?.setPreviewDisplay(cameraView)
-            }
-            is SurfaceTexture -> {
-                mUvcCamera?.setPreviewTexture(cameraView)
-            }
-            is SurfaceView -> {
-                mUvcCamera?.setPreviewDisplay(cameraView.holder)
-            }
-            is TextureView -> {
-                mUvcCamera?.setPreviewTexture(cameraView.surfaceTexture)
-            }
-            else -> {
-                throw IllegalStateException("Only support Surface or SurfaceTexture or SurfaceView or TextureView or GLSurfaceView--$cameraView")
-            }
-        }
+        mPreviewView = cameraView
+        attachPreviewDisplay(cameraView)
         mUvcCamera?.autoFocus = true
         mUvcCamera?.autoWhiteBlance = true
         mUvcCamera?.startPreview()
@@ -427,6 +412,77 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
 
     private val mRawStillBusy = AtomicBoolean(false)
 
+    // what the preview is drawn on: needed again when the stream is restarted
+    @Volatile
+    private var mPreviewView: Any? = null
+
+    private fun attachPreviewDisplay(cameraView: Any?) {
+        when (cameraView) {
+            is Surface -> mUvcCamera?.setPreviewDisplay(cameraView)
+            is SurfaceTexture -> mUvcCamera?.setPreviewTexture(cameraView)
+            is SurfaceView -> mUvcCamera?.setPreviewDisplay(cameraView.holder)
+            is TextureView -> mUvcCamera?.setPreviewTexture(cameraView.surfaceTexture)
+            else -> throw IllegalStateException("Only support Surface or SurfaceTexture or SurfaceView or TextureView or GLSurfaceView--$cameraView")
+        }
+    }
+
+    private fun maxMjpegSize() = try {
+        mUvcCamera?.getSupportedSizeList(UVCCamera.FRAME_FORMAT_MJPEG)?.maxByOrNull { it.width.toLong() * it.height }
+    } catch (e: Throwable) {
+        null
+    }
+
+    override fun supportsMaxResStill(): Boolean {
+        val request = mCameraRequest ?: return false
+        val max = maxMjpegSize() ?: return false
+        return supportsFullResStill() && !isRecording() &&
+            max.width.toLong() * max.height > request.previewWidth.toLong() * request.previewHeight
+    }
+
+    override fun captureMaxResImage(
+        savePath: String?,
+        callback: ICaptureCallBack,
+        zoom: DigitalZoomState
+    ): Boolean {
+        val cam = mUvcCamera ?: return false
+        val request = mCameraRequest ?: return false
+        val max = maxMjpegSize() ?: return false
+        if (!mRawStillBusy.compareAndSet(false, true)) {
+            return false
+        }
+        val w = request.previewWidth
+        val h = request.previewHeight
+        var switched = false
+        try {
+            cam.stopPreview()
+            switched = true
+            cam.setPreviewSize(max.width, max.height, MIN_FS, MAX_FPS, UVCCamera.FRAME_FORMAT_MJPEG, UVCCamera.DEFAULT_BANDWIDTH)
+            cam.startPreview()
+            // let the exposure of the camera settle after the restart
+            Thread.sleep(MAX_RES_SETTLE_MS)
+            return doFullResImage(savePath, callback, zoom)
+        } catch (e: Throwable) {
+            Logger.e(TAG, "max resolution still failed, err = ${e.localizedMessage}", e)
+            return false
+        } finally {
+            if (switched) {
+                try {
+                    cam.stopPreview()
+                    cam.setPreviewSize(w, h, MIN_FS, MAX_FPS, UVCCamera.FRAME_FORMAT_MJPEG, UVCCamera.DEFAULT_BANDWIDTH)
+                    if (!isNeedGLESRender || request.isRawPreviewData || request.isCaptureRawImage) {
+                        cam.setFrameCallback(frameCallBack, UVCCamera.PIXEL_FORMAT_YUV420SP)
+                    }
+                    attachPreviewDisplay(mPreviewView)
+                    cam.startPreview()
+                } catch (e: Throwable) {
+                    Logger.e(TAG, "restoring the preview failed, err = ${e.localizedMessage}", e)
+                    mMainHandler.post { callback.onError("Anteprima non ripristinata, riapri la camera") }
+                }
+            }
+            mRawStillBusy.set(false)
+        }
+    }
+
     // the camera has to declare YUYV at the size being used
     override fun supportsRawStill(): Boolean {
         val request = mCameraRequest ?: return false
@@ -536,6 +592,12 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
     }
 
     override fun captureFullResImage(
+        savePath: String?,
+        callback: ICaptureCallBack,
+        zoom: DigitalZoomState
+    ): Boolean = doFullResImage(savePath, callback, zoom)
+
+    private fun doFullResImage(
         savePath: String?,
         callback: ICaptureCallBack,
         zoom: DigitalZoomState
@@ -885,6 +947,7 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
         private const val STILL_TIMEOUT_MS = 2500
         private const val MAX_BURST = 10
         private const val RAW_STILL_TIMEOUT_SEC = 12L
+        private const val MAX_RES_SETTLE_MS = 450L
         private const val FOCUS_SETTLE_MS = 220L
         private const val FOCUS_FRAME_TIMEOUT_MS = 1500
     }
