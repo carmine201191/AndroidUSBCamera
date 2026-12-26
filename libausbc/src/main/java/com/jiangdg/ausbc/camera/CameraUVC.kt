@@ -161,29 +161,14 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             initEncodeProcessor(previewSize.width, previewSize.height)
             // if give custom minFps or maxFps or unsupported preview size
             // this method will fail
-            val cap = lowPowerFpsCap()
-            try {
-                mUvcCamera?.setPreviewSize(
-                    previewSize.width,
-                    previewSize.height,
-                    MIN_FS,
-                    cap,
-                    previewFormat,
-                    UVCCamera.DEFAULT_BANDWIDTH
-                )
-            } catch (capError: Exception) {
-                if (cap == MAX_FPS) throw capError
-                // the mode does not offer the capped rate: use the normal one
-                Logger.i(TAG, "fps cap $cap not accepted, using the camera default")
-                mUvcCamera?.setPreviewSize(
-                    previewSize.width,
-                    previewSize.height,
-                    MIN_FS,
-                    MAX_FPS,
-                    previewFormat,
-                    UVCCamera.DEFAULT_BANDWIDTH
-                )
-            }
+            mUvcCamera?.setPreviewSize(
+                previewSize.width,
+                previewSize.height,
+                MIN_FS,
+                MAX_FPS,
+                previewFormat,
+                UVCCamera.DEFAULT_BANDWIDTH
+            )
         } catch (e: Exception) {
             try {
                 previewSize = getSuitableSize(request.previewWidth, request.previewHeight).apply {
@@ -236,11 +221,6 @@ class CameraUVC(ctx: Context, device: UsbDevice) : MultiCameraClient.ICamera(ctx
             Logger.i(TAG, " start preview, name = ${device.deviceName}, preview=$previewSize")
         }
     }
-
-    // The 50MP module (2757:1306) heats a lot: its preview is capped at 15 fps.
-    // Other modules keep the full rate.
-    private fun lowPowerFpsCap(): Int =
-        if (device.vendorId == 0x2757 && device.productId == 0x1306) 15 else MAX_FPS
 
     override fun closeCameraInternal() {
         postStateEvent(ICameraStateCallBack.State.CLOSED)
