@@ -41,6 +41,6 @@ class SplashActivity : AppCompatActivity() {
                 startActivity(this)
                 finish()
             }
-        }, 800)
+        }, 300)
     }
 }
