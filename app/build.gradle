@@ -55,9 +55,6 @@ dependencies {
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:$lifecycle_version"
     implementation "com.afollestad.material-dialogs:core:$dialog_version"
 
-    implementation "com.tencent.bugly:crashreport:$bugly_version"
-    implementation "com.tencent.bugly:nativecrashreport:$bugly_native_version"
-
     api 'com.geyifeng.immersionbar:immersionbar:3.2.2'
     // the webp decoder moved from jcenter (com.zlc.glide) to Maven Central (com.github.zjupure),
     // its version is "2.0.<glide version>"
